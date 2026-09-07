@@ -2,13 +2,208 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Admin - DapurSya</title>
+    <meta name="theme-color" content="#F7F4EB" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/dapursya-icon-512.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/dapursya-icon-512.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          const saved = localStorage.getItem("dapursya_theme");
+          const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const theme = saved || (systemDark ? "dark" : "light");
+          document.documentElement.setAttribute("data-theme", theme);
+          const meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute("content", theme === "dark" ? "#121611" : "#F7F4EB");
+        } catch (_) {}
+      })();
+    </script>
+    <title>Admin Portal — Dapur Sya</title>
   </head>
-  <body>
-    <div id="app"></div>
+  <body class="admin-locked">
+    <div id="app">
+      <div class="admin-portal-wrapper">
+        <!-- Top Navigation Bar -->
+        <header class="admin-top-nav">
+          <div class="admin-nav-left">
+            <a href="/" class="admin-brand-link" title="Kembali ke Pemesanan Dapur Sya">
+              <img id="adminLogoImg" src="/dapursya-logo-light.png" alt="Dapur Sya" width="140" height="42" />
+            </a>
+            <span class="admin-portal-badge">PORTAL ADMIN</span>
+          </div>
+
+          <div class="admin-nav-right">
+            <button
+              type="button"
+              id="adminThemeToggle"
+              class="theme-toggle-btn admin-theme-toggle"
+              aria-label="Ganti tema tampilan"
+              title="Ganti Tema"
+            >
+              <span id="adminThemeIcon" aria-hidden="true">☀️</span>
+            </button>
+
+            <button
+              type="button"
+              id="logoutBtn"
+              class="admin-btn admin-btn-outline admin-logout-btn"
+              title="Keluar dari Panel Admin"
+              style="display: none !important;"
+            >
+              <span aria-hidden="true">🚪</span>
+              <span>Keluar</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- 1. Modern Login Screen (Center-stage Minimalist Card) -->
+        <main class="admin-login-layout" id="adminLoginSection">
+          <div class="card admin-login-card">
+            <div class="admin-login-header">
+              <div class="admin-lock-circle" aria-hidden="true">🔐</div>
+              <h2>Masuk Portal Admin</h2>
+              <p>Kelola pesanan, verifikasi pembayaran &amp; pantau rekap dapur</p>
+            </div>
+
+            <div class="form-group admin-pass-group">
+              <label for="password">Kode Akses Administrator</label>
+              <div class="password-input-group">
+                <input
+                  id="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Masukkan kode admin..."
+                  aria-describedby="loginError"
+                />
+                <button
+                  type="button"
+                  id="togglePasswordBtn"
+                  class="password-eye-btn"
+                  aria-label="Tampilkan atau sembunyikan kode"
+                  title="Lihat Kode"
+                >
+                  <span id="passwordEyeIcon" aria-hidden="true">👁️</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Persistent Session Checkbox -->
+            <div class="admin-remember-group">
+              <label class="admin-checkbox-label" for="rememberMe">
+                <input type="checkbox" id="rememberMe" checked />
+                <span>Ingat sesi saya di perangkat ini</span>
+              </label>
+            </div>
+
+            <button type="button" id="loginBtn" class="admin-btn admin-btn-primary admin-login-submit">
+              <span id="loginBtnText">Masuk ke Dashboard</span>
+              <span id="loginBtnArrow" aria-hidden="true">→</span>
+            </button>
+
+            <div id="loginError" class="admin-error-banner" role="alert" hidden></div>
+          </div>
+        </main>
+
+        <!-- 2. Management Dashboard Container (Strict Default Inline Hidden) -->
+        <main class="admin-dashboard-layout" id="adminDashboard" style="display: none !important;">
+          <!-- Top Streamlined Toolbar (Inputs Only) -->
+          <div class="admin-toolbar-card">
+            <div class="admin-date-controls">
+              <div class="control-item">
+                <label for="monthFilter">Bulan</label>
+                <select id="monthFilter" class="admin-select"></select>
+              </div>
+
+              <div class="control-item control-year">
+                <label for="yearFilter">Tahun</label>
+                <input id="yearFilter" class="admin-input" type="number" min="2025" max="2100" />
+              </div>
+
+              <div class="control-item control-date">
+                <label for="dateFilter">Tanggal Kirim</label>
+                <div class="date-field-wrap">
+                  <input id="dateFilter" class="admin-input" type="date" />
+                  <button type="button" id="clearDateBtn" class="clear-input-btn" title="Hapus filter tanggal" hidden>✕</button>
+                </div>
+              </div>
+
+              <button type="button" id="resetDateBtn" class="admin-btn admin-btn-outline admin-reset-filter-btn" title="Reset filter tanggal">
+                <span>✕ Reset Tanggal</span>
+              </button>
+            </div>
+
+            <button type="button" id="refreshBtn" class="admin-btn admin-btn-secondary admin-refresh-btn" title="Muat ulang data terbaru">
+              <span id="refreshIcon" class="refresh-spinner-icon" aria-hidden="true">↻</span>
+              <span>Muat Ulang</span>
+            </button>
+          </div>
+
+          <!-- Metric Cards Row: 3 Sleek Cards -->
+          <div id="paymentSummary" class="admin-metrics-grid"></div>
+
+          <!-- Filter & Instant Search Toolbar -->
+          <div class="admin-table-toolbar">
+            <div class="admin-search-box">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input
+                id="searchInput"
+                type="search"
+                class="admin-search-input"
+                placeholder="Cari nama pemesan, nama anak, menu, catatan, atau ID pesanan..."
+                autocomplete="off"
+              />
+              <button type="button" id="clearSearchBtn" class="clear-input-btn" title="Hapus pencarian" hidden>✕</button>
+            </div>
+
+            <div class="admin-status-pills" id="statusFilterPills">
+              <button type="button" class="status-pill-btn is-active" data-status="ALL">Semua <span id="countAll" class="pill-count">0</span></button>
+              <button type="button" class="status-pill-btn status-amber" data-status="Belum Lunas">Belum Lunas <span id="countUnpaid" class="pill-count">0</span></button>
+              <button type="button" class="status-pill-btn status-green" data-status="Lunas">Lunas <span id="countPaid" class="pill-count">0</span></button>
+              <button type="button" class="status-pill-btn status-blue" data-status="Sebagian">Sebagian <span id="countPartial" class="pill-count">0</span></button>
+              <button type="button" class="status-pill-btn status-gray" data-status="Dibatalkan">Dibatalkan <span id="countCancelled" class="pill-count">0</span></button>
+            </div>
+          </div>
+
+          <!-- High-Density Data Table Card -->
+          <div class="card admin-table-card">
+            <div id="paymentTable" class="admin-table-scroll"></div>
+          </div>
+
+          <!-- Collapsible Analytics & Kitchen Summary -->
+          <details class="admin-details-accordion" open>
+            <summary class="admin-details-summary">
+              <span class="summary-title-wrap">
+                <span class="summary-icon" aria-hidden="true">📊</span>
+                <strong>Ringkasan Menu &amp; Rekap Pesanan Anak</strong>
+              </span>
+              <span class="summary-chevron" aria-hidden="true">▾</span>
+            </summary>
+
+            <div class="admin-details-body">
+              <div class="admin-subcard">
+                <div class="subcard-header">
+                  <h3>🍱 Peringkat Menu Terfavorit</h3>
+                  <small>Perbandingan porsi menu utama pada periode yang aktif</small>
+                </div>
+                <div id="menuFavoritTable" class="admin-ranking-wrap"></div>
+              </div>
+
+              <div class="admin-subcard">
+                <div class="subcard-header">
+                  <h3>👦 Rekap Anak &amp; Pilihan Menu</h3>
+                  <small>Daftar nama anak beserta menu dan add-ons per tanggal kirim</small>
+                </div>
+                <div id="summaryTable" class="admin-children-rekap-wrap"></div>
+              </div>
+            </div>
+          </details>
+        </main>
+      </div>
+    </div>
     <script type="module" src="/src/admin.js"></script>
   </body>
 </html>

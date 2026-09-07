@@ -94,6 +94,16 @@ export default async function handler(req, res) {
         const closeTime = String(getConfigValue(config, "Close Time") ?? "").trim();
         const basePrice =
             parseHarga(getConfigValue(config, "Harga Box")) || BASE_BOX_PRICE_FALLBACK;
+        const menu1Foto = String(
+            getConfigValue(config, "Foto Menu 1") ??
+            getConfigValue(config, "Gambar Menu 1") ??
+            ""
+        ).trim();
+        const menu2Foto = String(
+            getConfigValue(config, "Foto Menu 2") ??
+            getConfigValue(config, "Gambar Menu 2") ??
+            ""
+        ).trim();
 
         // ADDONS sheet sifatnya opsional -- kalau belum dibikin,
         // jangan sampai nge-break seluruh /api/config.
@@ -122,6 +132,10 @@ export default async function handler(req, res) {
             menus,
 
             menuDetails,
+
+            menu1Foto,
+
+            menu2Foto,
 
             status,
 

@@ -357,33 +357,54 @@ function validateOrder(order, menuValid) {
   return { nama, menu, catatan, addons: order.addons };
 }
 
-async function notifyTelegram({ orderId, customer, orders, grandTotal }) {
+function escapeMarkdown(text) {
+  return String(text ?? "").replace(/([_*`\[\]()~>#+\-=|{}.!\\])/g, "\\$1");
+}
+
+async function notifyTelegram({ orderId, customer, orders, grandTotal, serviceDate }) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHAT_ID;
 
   if (!token || !chatId) return;
 
-  const lines = orders.map((o, i) => {
-    let line = `${i + 1}. ${o.nama} — ${o.menu}`;
-    if (o.catatan) line += ` (Catatan: ${o.catatan})`;
-    if (o.addonsText) line += ` | Add-ons: ${o.addonsText}`;
-    return line;
+  const childLines = orders.map((o, i) => {
+    const menuUpper = String(o.menu || "").toUpperCase();
+    let block = `${i + 1}\\. *${escapeMarkdown(o.nama)}* ➔ *${escapeMarkdown(menuUpper)}*`;
+    if (o.addonsText) {
+      block += `\n   ➕ _Add-ons:_ ${escapeMarkdown(o.addonsText)}`;
+    }
+    if (o.catatan) {
+      block += `\n   ⚠️ *Catatan:* ${escapeMarkdown(o.catatan)}`;
+    }
+    return block;
   });
 
   const text = [
-    "🍱 Pesanan baru masuk!",
-    `ID: ${orderId}`,
-    `Pemesan: ${customer.nama}`,
-    `WhatsApp: +${customer.whatsapp}`,
-    ...lines,
-    `Total: Rp${grandTotal.toLocaleString("id-ID")}`,
+    "🍳 *PESANAN BARU MASUK!*",
+    "────────────────────────────",
+    `🆔 *ID Pesanan:* \`${orderId}\``,
+    `📅 *Tanggal Kirim:* ${escapeMarkdown(serviceDate || "Besok")}`,
+    `👤 *Pemesan:* ${escapeMarkdown(customer.nama)}`,
+    `📱 *WhatsApp:* https://wa.me/${customer.whatsapp}`,
+    "────────────────────────────",
+    "👨‍🍳 *DAFTAR PERSIAP DAPUR:*",
+    "",
+    childLines.join("\n\n"),
+    "────────────────────────────",
+    `💰 *Total Tagihan:* *Rp${grandTotal.toLocaleString("id-ID")}*`,
+    "📌 *Status Pembayaran:* Belum Lunas",
   ].join("\n");
 
   try {
     await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text }),
+      body: JSON.stringify({
+        chat_id: chatId,
+        text,
+        parse_mode: "MarkdownV2",
+        disable_web_page_preview: true,
+      }),
     });
   } catch (err) {
     console.error("Gagal kirim notifikasi Telegram:", err);
@@ -571,6 +592,7 @@ export default async function handler(req, res) {
         customer,
         orders: resolvedOrders,
         grandTotal,
+        serviceDate,
       })
     );
 

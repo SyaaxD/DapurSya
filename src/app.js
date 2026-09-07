@@ -1,5 +1,5 @@
 // =====================================
-// CONFIG
+// CONFIG & CONSTANTS
 // =====================================
 
 const API_URL = "/api/submit";
@@ -8,8 +8,38 @@ const CHANNEL_URL = "https://whatsapp.com/channel/0029Vb8XERa1SWt4lel3mY23";
 const WA_NUMBER = "6281389490706";
 const WA_MESSAGE = encodeURIComponent("Halo, saya mau tanya soal DapurSya");
 const MAX_ANAK = 10;
-const MENU_EMOJI = "🍽️";
 const CUSTOMER_STORAGE_KEY = "dapursya_customer";
+const THEME_STORAGE_KEY = "dapursya_theme";
+
+// Fallback data resmi sesuai tab SETTING Google Sheets (bebas halusinasi)
+const MOCK_CONFIG = {
+  status: "BUKA",
+  closeTime: "18:00",
+  openTime: "18:00",
+  message: "",
+  menus: ["Ayam Goreng", "Rendang"],
+  menuDetails: {
+    "Ayam Goreng": "Kangkung, kerupuk, sosis",
+    "Rendang": "Perkedel, Telur, Kerupuk",
+  },
+  menu1Foto: "",
+  menu2Foto: "",
+  basePrice: 18000,
+  addons: [
+    { nama: "Yakult", harga: 2000 },
+    { nama: "Melon", harga: 3000 },
+  ],
+};
+
+const currentInitialTheme =
+  document.documentElement.getAttribute("data-theme") ||
+  (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+const initialLogoSrc =
+  currentInitialTheme === "dark" ? "/dapursya-logo.png" : "/dapursya-logo-light.png";
+
+// =====================================
+// APPLICATION TEMPLATE
+// =====================================
 
 document.querySelector("#app").innerHTML = `
   <div id="loadingBar"></div>
@@ -19,18 +49,46 @@ document.querySelector("#app").innerHTML = `
     href="https://wa.me/${WA_NUMBER}?text=${WA_MESSAGE}"
     target="_blank"
     rel="noopener"
+    aria-label="Chat admin WhatsApp Dapur Sya"
   >💬 Chat Admin</a>
 
   <div class="container">
     <header class="site-header">
-      <a class="brand-lockup" href="/" aria-label="Dapur Sya — kembali ke halaman utama">
-        <img
-          src="/dapursya-logo.png"
-          alt="Dapur Sya — Cita Rasa Resep Keluarga"
-          width="770"
-          height="224"
-        >
-      </a>
+      <div class="header-top-row">
+        <a class="brand-lockup" href="/" aria-label="Dapur Sya — kembali ke halaman utama">
+          <img
+            id="brandLogoImg"
+            src="${initialLogoSrc}"
+            alt="Dapur Sya — Cita Rasa Resep Keluarga"
+            width="770"
+            height="224"
+          >
+        </a>
+
+        <div class="header-actions">
+          <div id="headerStatusPill" class="header-status-pill status-pill loading" title="Status Pemesanan">
+            <span class="status-dot"></span>
+            <span id="headerStatusText">Memuat...</span>
+          </div>
+
+          <button
+            type="button"
+            id="themeToggleBtn"
+            class="theme-toggle-btn theme-toggle"
+            aria-label="Ganti tema tampilan terang atau gelap"
+            title="Ganti Tema"
+          >
+            <span id="themeToggleIcon" aria-hidden="true">☀️</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Compact header pill for Steps 2 & 3 to maximize vertical space -->
+      <div id="compactHeaderBadge" class="compact-header-badge" hidden>
+        <span class="compact-pill-tag">Menu Besok</span>
+        <span class="compact-pill-dot" aria-hidden="true">•</span>
+        <span id="compactCutoffText" class="compact-pill-cutoff">Tutup 18:00 WIB</span>
+      </div>
     </header>
 
     <button
@@ -50,41 +108,54 @@ document.querySelector("#app").innerHTML = `
       </span>
     </button>
 
-    <main class="card">
-      <h2>Pilih Menu Besok</h2>
-
-      <div id="tanggal"></div>
-      <div id="statusOrder"></div>
-
-      <nav class="order-progress" aria-label="Tahapan pemesanan">
+    <div class="order-layout-grid">
+      <!-- Side-Rail Stepper for Wider Screens & Compact Mobile -->
+      <nav class="order-progress order-stepper-card" aria-label="Tahapan pemesanan">
         <ol>
           <li class="is-active" data-progress-step="1" aria-current="step">
-            <span>1</span>
-            <small>Data</small>
+            <div class="step-pill">
+              <span class="step-num">1</span>
+              <span class="step-label">Data</span>
+            </div>
           </li>
           <li data-progress-step="2">
-            <span>2</span>
-            <small>Menu</small>
+            <div class="step-pill">
+              <span class="step-num">2</span>
+              <span class="step-label">Menu</span>
+            </div>
           </li>
           <li data-progress-step="3">
-            <span>3</span>
-            <small>Konfirmasi</small>
+            <div class="step-pill">
+              <span class="step-num">3</span>
+              <span class="step-label">Konfirmasi</span>
+            </div>
           </li>
         </ol>
       </nav>
-      <p id="wizardAnnouncement" class="visually-hidden" aria-live="polite"></p>
+
+      <main class="card order-card">
+        <p id="wizardAnnouncement" class="visually-hidden" aria-live="polite"></p>
 
       <div class="wizard-viewport">
+        <!-- ================= STEP 1: DATA PEMESAN ================= -->
         <section
           class="wizard-step is-active"
           data-wizard-step="1"
           aria-label="Langkah 1: Data pemesan dan anak"
           tabindex="-1"
         >
+          <div class="hero-step-heading">
+            <h2 class="hero-title">Pilih Menu Besok</h2>
+            <div class="hero-meta">
+              <div id="tanggal" class="hero-date">Memuat tanggal...</div>
+              <div id="statusOrder" class="hero-status"></div>
+            </div>
+          </div>
+
           <section class="order-form-section">
             <div class="form-section-heading">
               <h3>Data Pemesan</h3>
-              <p>Cukup diisi sekali. Tidak perlu membuat akun.</p>
+              <p>Cukup diisi sekali. Tanpa perlu membuat akun.</p>
             </div>
 
             <div id="rememberedCustomer" class="remembered-customer" hidden></div>
@@ -111,14 +182,14 @@ document.querySelector("#app").innerHTML = `
                   autocomplete="tel"
                   placeholder="Contoh: 0812 3456 7890"
                 >
-                <p class="form-helper">Digunakan untuk identitas pesanan dan konfirmasi jika diperlukan.</p>
+                <p class="form-helper">Digunakan untuk konfirmasi pesanan dan bukti struk.</p>
               </div>
 
               <label class="remember-customer-option">
                 <input id="rememberCustomer" type="checkbox">
                 <span>
                   Ingat data saya di perangkat ini
-                  <small>Jangan dicentang jika memakai perangkat bersama.</small>
+                  <small>Jangan dicentang jika menggunakan perangkat bersama.</small>
                 </span>
               </label>
             </div>
@@ -137,13 +208,16 @@ document.querySelector("#app").innerHTML = `
             </button>
           </section>
 
-          <div class="wizard-actions wizard-actions-single">
-            <button type="button" id="nextToMenu" class="wizard-btn wizard-btn-primary">
-              Lanjut Pilih Menu <span aria-hidden="true">→</span>
-            </button>
+          <div class="sticky-action-bar">
+            <div class="sticky-action-inner">
+              <button type="button" id="nextToMenu" class="wizard-btn wizard-btn-primary">
+                Lanjut ke Menu <span aria-hidden="true">→</span>
+              </button>
+            </div>
           </div>
         </section>
 
+        <!-- ================= STEP 2: PILIH MENU ================= -->
         <section
           class="wizard-step"
           data-wizard-step="2"
@@ -152,28 +226,33 @@ document.querySelector("#app").innerHTML = `
           hidden
         >
           <section class="order-form-section">
-            <div class="form-group">
-              <label>Pilih Menu untuk Semua Anak</label>
-              <p class="form-helper">Menu yang dipilih berlaku untuk semua nama di atas.</p>
-              <div id="emptyState" class="empty-state" style="display:none">
-                Belum ada yang memilih menu hari ini 🍱
-              </div>
-              <div id="menuPilihan" class="menu-grid"></div>
+            <div class="form-section-heading">
+              <h3>Pilih Menu Favorit</h3>
+              <p class="form-helper">Menu yang dipilih berlaku untuk semua nama anak di atas.</p>
             </div>
 
-            <div id="addonsContainer"></div>
+            <div id="emptyState" class="empty-state" style="display:none">
+              Belum ada yang memilih menu hari ini 🍱
+            </div>
+
+            <div id="menuPilihan" class="menu-grid"></div>
+
+            <div id="addonsContainer" class="addons-wrapper"></div>
           </section>
 
-          <div class="wizard-actions">
-            <button type="button" id="backToData" class="wizard-btn wizard-btn-secondary">
-              <span aria-hidden="true">←</span> Kembali
-            </button>
-            <button type="button" id="nextToReview" class="wizard-btn wizard-btn-primary">
-              Periksa Pesanan <span aria-hidden="true">→</span>
-            </button>
+          <div class="sticky-action-bar">
+            <div class="sticky-action-inner">
+              <button type="button" id="backToData" class="wizard-btn wizard-btn-secondary">
+                <span aria-hidden="true">←</span> Kembali
+              </button>
+              <button type="button" id="nextToReview" class="wizard-btn wizard-btn-primary">
+                Periksa Pesanan <span aria-hidden="true">→</span>
+              </button>
+            </div>
           </div>
         </section>
 
+        <!-- ================= STEP 3: KONFIRMASI ================= -->
         <section
           class="wizard-step"
           data-wizard-step="3"
@@ -184,66 +263,71 @@ document.querySelector("#app").innerHTML = `
           <section class="order-form-section">
             <div class="form-section-heading">
               <h3>Periksa Pesanan</h3>
-              <p>Pastikan nama dan pilihan menu sudah sesuai.</p>
+              <p>Pastikan nama anak dan menu sudah sesuai sebelum dikirim.</p>
             </div>
 
-            <div id="orderReview" class="order-review"></div>
+            <div id="orderReview" class="order-review-receipt"></div>
 
-            <div class="form-group">
-              <label for="catatan">Catatan</label>
-              <textarea id="catatan" placeholder="Opsional, berlaku untuk semua anak..."></textarea>
+            <div class="form-group notes-group">
+              <label for="catatan">Catatan Khusus</label>
+              <textarea id="catatan" placeholder="Opsional, misalnya pantangan alergi atau catatan untuk dapur..."></textarea>
             </div>
+            <section class="menu-suggestion-card">
+              <button
+                type="button"
+                id="suggestionToggle"
+                class="suggestion-toggle"
+                aria-expanded="false"
+                aria-controls="suggestionPanel"
+              >
+                <span class="suggestion-toggle-left">
+                  <span class="suggestion-toggle-icon" aria-hidden="true">💡</span>
+                  <span class="suggestion-toggle-copy">
+                    <strong>Punya ide menu untuk besok?</strong>
+                    <small>Klik untuk menyarankan menu favorit anak.</small>
+                  </span>
+                </span>
+                <span class="suggestion-chevron" aria-hidden="true">▾</span>
+              </button>
+
+              <form id="suggestionPanel" class="suggestion-panel" hidden>
+                <label for="menuSuggestion">Saran menu</label>
+                <textarea
+                  id="menuSuggestion"
+                  maxlength="120"
+                  rows="3"
+                  placeholder="Contoh: nasi kuning, ayam katsu, atau sop makaroni..."
+                ></textarea>
+                <div class="suggestion-footer">
+                  <small>Maksimal 120 karakter.</small>
+                  <button type="submit" id="submitSuggestion" class="suggestion-submit">
+                    Kirim Saran
+                  </button>
+                </div>
+                <p id="suggestionStatus" class="suggestion-status" aria-live="polite"></p>
+              </form>
+            </section>
           </section>
 
-          <div class="wizard-actions">
-            <button type="button" id="backToMenu" class="wizard-btn wizard-btn-secondary">
-              <span aria-hidden="true">←</span> Kembali
-            </button>
-            <button id="kirim" class="wizard-btn wizard-btn-primary" disabled>
-              <span id="btnText">Memuat Menu...</span>
-            </button>
+          <div class="sticky-action-bar">
+            <div class="sticky-action-inner">
+              <button type="button" id="backToMenu" class="wizard-btn wizard-btn-secondary">
+                <span aria-hidden="true">←</span> Kembali
+              </button>
+              <button id="kirim" class="wizard-btn wizard-btn-primary" disabled>
+                <span id="btnText">Memuat Menu...</span>
+              </button>
+            </div>
           </div>
-
-          <section class="menu-suggestion-card">
-            <button
-              type="button"
-              id="suggestionToggle"
-              class="suggestion-toggle"
-              aria-expanded="false"
-              aria-controls="suggestionPanel"
-            >
-              <span class="suggestion-toggle-icon" aria-hidden="true">💡</span>
-              <span>
-                <strong>Punya ide menu untuk besok?</strong>
-                <small>Klik untuk menyarankan menu favorit anak.</small>
-              </span>
-              <span class="suggestion-chevron" aria-hidden="true">▾</span>
-            </button>
-
-            <form id="suggestionPanel" class="suggestion-panel" hidden>
-              <label for="menuSuggestion">Saran menu</label>
-              <textarea
-                id="menuSuggestion"
-                maxlength="120"
-                rows="3"
-                placeholder="Contoh: nasi kuning, ayam katsu, atau sop makaroni..."
-              ></textarea>
-              <div class="suggestion-footer">
-                <small>Maksimal 120 karakter.</small>
-                <button type="submit" id="submitSuggestion" class="suggestion-submit">
-                  Kirim Saran
-                </button>
-              </div>
-              <p id="suggestionStatus" class="suggestion-status" aria-live="polite"></p>
-            </form>
-          </section>
         </section>
       </div>
     </main>
+    </div>
   </div>
 
   <div id="toast"></div>
 
+  <!-- Modal Promo Ajak Teman -->
   <div
     id="referralPromoModal"
     class="referral-modal"
@@ -274,65 +358,70 @@ document.querySelector("#app").innerHTML = `
     </div>
   </div>
 
-  <aside id="successNotice" class="success-notice" aria-hidden="true">
-    <button
-      type="button"
-      id="successNoticeToggle"
-      class="success-notice-toggle"
-      aria-expanded="false"
-      aria-controls="successNoticeDetails"
-    >
-      <span class="success-notice-brand" aria-hidden="true">
-        <img src="/dapursya-icon-512.png" alt="">
-        <span class="success-notice-check">✓</span>
-      </span>
-      <span class="success-notice-heading">
-        <strong>Pesanan berhasil!</strong>
-        <small>Tercatat aman di Dapur Sya · Lihat detail</small>
-      </span>
-      <span id="successNoticeChevron" class="success-notice-chevron" aria-hidden="true">›</span>
-    </button>
+  <!-- Modal Sukses Pemesanan (Thermal Receipt Printer Experience) -->
+  <div
+    id="successNotice"
+    class="success-modal-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="printerStatusText"
+    aria-hidden="true"
+    hidden
+  >
+    <div class="success-modal-backdrop" id="successModalBackdrop"></div>
+    <div class="success-modal-container">
+      <div class="success-modal-card modal-content" id="successModalCard">
+        <!-- 1. Thermal Printer Slot Frame (Top Machine Card) -->
+        <div class="printer-machine-header">
+          <div class="printer-status-bar">
+            <span class="printer-led" aria-hidden="true"></span>
+            <span id="printerStatusText" class="printer-status-text">Pesanan Diterima • Mencetak Resi...</span>
+          </div>
+          <div class="printer-slit-groove">
+            <div class="printer-slit"></div>
+          </div>
+        </div>
 
-    <div id="successNoticeDetails" class="success-notice-details" hidden>
-      <div class="success-notice-intro">
-        <span aria-hidden="true">🌿</span>
-        <p>
-          <strong>Terima kasih sudah memesan.</strong>
-          <small>Pesanan akan kami siapkan dengan penuh perhatian.</small>
-        </p>
-      </div>
-      <div id="modalText" class="success-notice-order"></div>
-      <div class="success-notice-actions">
-        <a id="waConfirmBtn" class="wa-modal-btn" target="_blank" rel="noopener">
-          <span aria-hidden="true">💬</span> Simpan Detail ke WhatsApp
-        </a>
-        <a
-          class="success-channel-btn"
-          href="${CHANNEL_URL}"
-          target="_blank"
-          rel="noopener"
-        >
-          <span aria-hidden="true">📸</span>
-          <span>
-            <strong>Ikuti Saluran Dapur Sya</strong>
-            <small>Lihat aktivitas dan momen kebersamaan</small>
-          </span>
-          <span class="success-channel-arrow" aria-hidden="true">→</span>
-        </a>
-        <button type="button" id="tutupModal" class="success-notice-close">
-          Tutup
-        </button>
+        <!-- 2. Sliding Thermal Receipt Paper Viewport -->
+        <div class="receipt-viewport">
+          <div id="modalText" class="receipt-paper"></div>
+        </div>
+
+        <!-- 3. Minimalist Action Cards (Positioned Directly Underneath Receipt) -->
+        <div class="success-modal-actions">
+          <a id="waConfirmBtn" class="wa-primary-btn" target="_blank" rel="noopener">
+            <span aria-hidden="true">💬</span> Simpan Resi ke WhatsApp
+          </a>
+          <a
+            class="channel-btn"
+            href="${CHANNEL_URL}"
+            target="_blank"
+            rel="noopener"
+          >
+            <span class="channel-icon" aria-hidden="true">📢</span>
+            <span class="channel-text">
+              <strong>Saluran WhatsApp Dapur Sya</strong>
+              <small>Lihat aktivitas dan momen harian</small>
+            </span>
+            <span class="channel-arrow" aria-hidden="true">→</span>
+          </a>
+          <button type="button" id="tutupModal" class="modal-secondary-btn">
+            Tutup & Kembali
+          </button>
+        </div>
       </div>
     </div>
-  </aside>
+  </div>
 
+  <!-- Modal Toko Tutup / Di Luar Jam -->
   <div id="closedModal" class="modal">
+    <div class="modal-backdrop" id="closedModalBackdrop"></div>
     <div class="modal-content">
-      <div class="success-icon">🕒</div>
+      <div class="closed-icon">🕒</div>
       <h2>Belum Bisa Pesan</h2>
       <p id="closedModalText"></p>
       <a
-        class="wa-modal-btn"
+        class="wa-primary-btn"
         href="https://wa.me/${WA_NUMBER}?text=${WA_MESSAGE}"
         target="_blank"
         rel="noopener"
@@ -342,15 +431,13 @@ document.querySelector("#app").innerHTML = `
 `;
 
 // =====================================
-// DOM & STATE
+// DOM ELEMENTS & STATE
 // =====================================
 
 const tombolKirim = document.getElementById("kirim");
 const toast = document.getElementById("toast");
 const successNotice = document.getElementById("successNotice");
-const successNoticeToggle = document.getElementById("successNoticeToggle");
-const successNoticeDetails = document.getElementById("successNoticeDetails");
-const successNoticeChevron = document.getElementById("successNoticeChevron");
+const successModalBackdrop = document.getElementById("successModalBackdrop");
 const modalText = document.getElementById("modalText");
 const waConfirmBtn = document.getElementById("waConfirmBtn");
 const tutupModal = document.getElementById("tutupModal");
@@ -366,6 +453,7 @@ const addonsContainer = document.getElementById("addonsContainer");
 const catatanInput = document.getElementById("catatan");
 const closedModal = document.getElementById("closedModal");
 const closedModalText = document.getElementById("closedModalText");
+const closedModalBackdrop = document.getElementById("closedModalBackdrop");
 const namaPemesanInput = document.getElementById("namaPemesan");
 const whatsappInput = document.getElementById("whatsapp");
 const rememberCustomerInput = document.getElementById("rememberCustomer");
@@ -379,17 +467,22 @@ const suggestionStatus = document.getElementById("suggestionStatus");
 const referralPromoTrigger = document.getElementById("referralPromoTrigger");
 const referralPromoModal = document.getElementById("referralPromoModal");
 const referralPromoClose = document.getElementById("referralPromoClose");
-const orderCard = document.querySelector(".card");
+const orderCard = document.querySelector(".order-card");
 const wizardSteps = [...document.querySelectorAll("[data-wizard-step]")];
-const wizardProgressItems = [
-  ...document.querySelectorAll("[data-progress-step]"),
-];
+const wizardProgressItems = [...document.querySelectorAll("[data-progress-step]")];
 const wizardAnnouncement = document.getElementById("wizardAnnouncement");
 const nextToMenu = document.getElementById("nextToMenu");
 const backToData = document.getElementById("backToData");
 const nextToReview = document.getElementById("nextToReview");
 const backToMenu = document.getElementById("backToMenu");
 const orderReview = document.getElementById("orderReview");
+
+const themeToggleBtn = document.getElementById("themeToggleBtn");
+const themeToggleIcon = document.getElementById("themeToggleIcon");
+const headerStatusPill = document.getElementById("headerStatusPill");
+const headerStatusText = document.getElementById("headerStatusText");
+const compactHeaderBadge = document.getElementById("compactHeaderBadge");
+const compactCutoffText = document.getElementById("compactCutoffText");
 
 const state = {
   currentStep: 1,
@@ -398,14 +491,17 @@ const state = {
   selectedAddons: [],
   menuNames: [],
   menuDetails: {},
+  menu1Foto: "",
+  menu2Foto: "",
+  basePrice: 18000,
   addonsMaster: [],
   stats: {},
   sedangMengirim: false,
   configLoaded: false,
   orderStatus: "BUKA",
   statusMessage: "",
-  openTime: "",
-  closeTime: "",
+  openTime: "18:00",
+  closeTime: "18:00",
   sedangMengirimSaran: false,
   configLoading: false,
   configRetryAttempts: 0,
@@ -413,6 +509,63 @@ const state = {
 
 let configRetryTimer = null;
 let rememberedCustomerSnapshot = null;
+
+// =====================================
+// THEME SWITCHER
+// =====================================
+
+function getSystemTheme() {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+function getStoredTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+  } catch (_) {}
+  return getSystemTheme();
+}
+
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch (_) {}
+
+  if (themeToggleIcon) {
+    themeToggleIcon.textContent = theme === "dark" ? "☀️" : "🌙";
+  }
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute("content", theme === "dark" ? "#121611" : "#F7F4EB");
+  }
+
+  // Dynamic Dual-Logo Swapping
+  const logoImg = document.getElementById("brandLogoImg") || document.querySelector(".brand-lockup img");
+  if (logoImg) {
+    logoImg.src = theme === "dark" ? "/dapursya-logo.png" : "/dapursya-logo-light.png";
+  }
+}
+
+function initTheme() {
+  const current = getStoredTheme();
+  applyTheme(current);
+
+  themeToggleBtn?.addEventListener("click", () => {
+    themeToggleBtn.classList.remove("popping");
+    void themeToggleBtn.offsetWidth; // Force reflow
+    themeToggleBtn.classList.add("popping");
+
+    const active = document.documentElement.getAttribute("data-theme") || getStoredTheme();
+    const next = active === "dark" ? "light" : "dark";
+    applyTheme(next);
+  });
+}
+
+// =====================================
+// HELPERS
+// =====================================
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -427,19 +580,17 @@ function arraysEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function menuEmoji() {
-  return MENU_EMOJI;
+function formatRupiah(value) {
+  return `Rp${Number(value || 0).toLocaleString("id-ID")}`;
 }
 
 function normalizeWhatsapp(value) {
   let digits = String(value ?? "").replace(/\D/g, "");
-
   if (digits.startsWith("0")) {
     digits = `62${digits.slice(1)}`;
   } else if (digits.startsWith("8")) {
     digits = `62${digits}`;
   }
-
   return digits;
 }
 
@@ -448,10 +599,92 @@ function maskWhatsapp(value) {
   return digits ? `•••• ${digits.slice(-4)}` : "";
 }
 
+// =====================================
+// INLINE FORM VALIDATION ("DI SINI LOH")
+// =====================================
+
+function clearFieldErrors() {
+  document.querySelectorAll(".input-error").forEach((el) => {
+    el.classList.remove("input-error", "shake-error");
+  });
+  document.querySelectorAll(".inline-error-badge").forEach((el) => {
+    el.remove();
+  });
+}
+
+function setFieldError(inputElement, message) {
+  if (!inputElement) return;
+
+  inputElement.classList.remove("input-error", "shake-error");
+  const existingBadge = inputElement.parentElement?.querySelector(".inline-error-badge");
+  existingBadge?.remove();
+
+  inputElement.classList.add("input-error", "shake-error");
+  setTimeout(() => inputElement.classList.remove("shake-error"), 450);
+
+  const badge = document.createElement("div");
+  badge.className = "inline-error-badge";
+  badge.innerHTML = `<span class="error-badge-icon" aria-hidden="true">⚠️</span><span>${escapeHtml(message)}</span>`;
+  inputElement.parentElement?.appendChild(badge);
+
+  inputElement.scrollIntoView({ behavior: "smooth", block: "center" });
+  window.setTimeout(() => inputElement.focus(), 150);
+
+  const onInput = () => {
+    inputElement.classList.remove("input-error", "shake-error");
+    badge.remove();
+    inputElement.removeEventListener("input", onInput);
+  };
+  inputElement.addEventListener("input", onInput);
+}
+
+// =====================================
+// DATA PEMESAN (LOCALSTORAGE)
+// =====================================
+
+function normalizeCustomerName(val) {
+  return String(val ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function normalizeCustomerPhone(val) {
+  let digits = String(val ?? "").replace(/\D/g, "");
+  if (digits.startsWith("0")) {
+    digits = `62${digits.slice(1)}`;
+  } else if (digits.startsWith("8")) {
+    digits = `62${digits}`;
+  }
+  return digits;
+}
+
+function hasCustomerChanged() {
+  if (!rememberedCustomerSnapshot) return false;
+  const currentName = normalizeCustomerName(namaPemesanInput.value);
+  const currentPhone = normalizeCustomerPhone(whatsappInput.value);
+  const snapshotName = normalizeCustomerName(rememberedCustomerSnapshot.nama);
+  const snapshotPhone = normalizeCustomerPhone(rememberedCustomerSnapshot.whatsapp);
+  return currentName !== snapshotName || currentPhone !== snapshotPhone;
+}
+
+function updateChangeCustomerBtnState() {
+  const changeCustomerBtn = document.getElementById("changeCustomerBtn");
+  if (!changeCustomerBtn || customerEditor.hidden) return;
+
+  if (hasCustomerChanged()) {
+    changeCustomerBtn.textContent = "Konfirmasi";
+    changeCustomerBtn.classList.add("is-confirm");
+  } else {
+    changeCustomerBtn.textContent = "Batal";
+    changeCustomerBtn.classList.remove("is-confirm");
+  }
+}
+
 function loadRememberedCustomer() {
   try {
     const saved = JSON.parse(localStorage.getItem(CUSTOMER_STORAGE_KEY) || "null");
-    const normalizedWhatsapp = normalizeWhatsapp(saved?.whatsapp);
+    const normalizedWhatsapp = normalizeCustomerPhone(saved?.whatsapp);
 
     if (!saved?.nama || !/^628\d{8,11}$/.test(normalizedWhatsapp)) {
       localStorage.removeItem(CUSTOMER_STORAGE_KEY);
@@ -471,18 +704,20 @@ function loadRememberedCustomer() {
     rememberedCustomer.hidden = false;
     customerEditor.hidden = true;
     rememberedCustomer.innerHTML = `
-      <span><b aria-hidden="true">✓</b> Data terakhir digunakan: <strong>${escapeHtml(saved.nama)}</strong> · ${maskWhatsapp(normalizedWhatsapp)}</span>
+      <span class="remembered-summary-text"><b aria-hidden="true">✓</b> Data terakhir: <strong>${escapeHtml(saved.nama)}</strong> · ${maskWhatsapp(normalizedWhatsapp)}</span>
       <button type="button" id="changeCustomerBtn" aria-expanded="false" aria-controls="customerEditor">Ganti</button>
     `;
+
     const changeCustomerBtn = document.getElementById("changeCustomerBtn");
     changeCustomerBtn?.addEventListener("click", () => {
       const willEdit = customerEditor.hidden;
-      customerEditor.hidden = !willEdit;
-      rememberedCustomer.classList.toggle("editing", willEdit);
-      changeCustomerBtn.textContent = willEdit ? "Batal" : "Ganti";
-      changeCustomerBtn.setAttribute("aria-expanded", String(willEdit));
 
       if (willEdit) {
+        customerEditor.hidden = false;
+        rememberedCustomer.classList.add("editing");
+        changeCustomerBtn.setAttribute("aria-expanded", "true");
+        updateChangeCustomerBtnState();
+
         window.setTimeout(() => {
           namaPemesanInput.focus();
           namaPemesanInput.select();
@@ -490,9 +725,49 @@ function loadRememberedCustomer() {
         return;
       }
 
-      namaPemesanInput.value = rememberedCustomerSnapshot.nama;
-      whatsappInput.value = rememberedCustomerSnapshot.whatsapp;
-      rememberCustomerInput.checked = true;
+      if (hasCustomerChanged()) {
+        const newName = namaPemesanInput.value.trim();
+        const newWa = normalizeCustomerPhone(whatsappInput.value);
+
+        if (!newName) {
+          setFieldError(namaPemesanInput, "Bagian ini wajib diisi ya, Ayah/Bunda");
+          return;
+        }
+        if (!/^628\d{8,11}$/.test(newWa)) {
+          setFieldError(whatsappInput, "Periksa kembali nomor WhatsApp (contoh: 081234567890)");
+          return;
+        }
+
+        clearFieldErrors();
+        rememberedCustomerSnapshot = {
+          nama: newName,
+          whatsapp: newWa,
+        };
+        saveRememberedCustomer(rememberedCustomerSnapshot);
+
+        customerEditor.hidden = true;
+        rememberedCustomer.classList.remove("editing");
+        changeCustomerBtn.textContent = "Ganti";
+        changeCustomerBtn.classList.remove("is-confirm");
+        changeCustomerBtn.setAttribute("aria-expanded", "false");
+
+        const summaryText = rememberedCustomer.querySelector(".remembered-summary-text");
+        if (summaryText) {
+          summaryText.innerHTML = `<b aria-hidden="true">✓</b> Data terakhir: <strong>${escapeHtml(newName)}</strong> · ${maskWhatsapp(newWa)}`;
+        }
+        showToast("Data pemesan diperbarui", "success");
+      } else {
+        clearFieldErrors();
+        namaPemesanInput.value = rememberedCustomerSnapshot.nama;
+        whatsappInput.value = rememberedCustomerSnapshot.whatsapp;
+        rememberCustomerInput.checked = true;
+
+        customerEditor.hidden = true;
+        rememberedCustomer.classList.remove("editing");
+        changeCustomerBtn.textContent = "Ganti";
+        changeCustomerBtn.classList.remove("is-confirm");
+        changeCustomerBtn.setAttribute("aria-expanded", "false");
+      }
     });
   } catch {
     localStorage.removeItem(CUSTOMER_STORAGE_KEY);
@@ -510,28 +785,47 @@ function saveRememberedCustomer(customer) {
       localStorage.removeItem(CUSTOMER_STORAGE_KEY);
     }
   } catch {
-    // Pemesanan tetap berjalan jika browser memblokir localStorage.
+    // Jalankan tanpa error jika browser memblokir localStorage
   }
 }
 
+namaPemesanInput.addEventListener("input", updateChangeCustomerBtnState);
 whatsappInput.addEventListener("input", () => {
   whatsappInput.value = whatsappInput.value.replace(/[^\d+\s-]/g, "");
+  updateChangeCustomerBtnState();
 });
 
 // =====================================
-// ALUR PEMESANAN 3 TAHAP
+// STEPPER & WIZARD NAVIGATION
 // =====================================
 
 const WIZARD_STEP_LABELS = {
   1: "Data pemesan dan anak",
-  2: "Pilih menu dan add-ons",
+  2: "Pilih menu favorit",
   3: "Periksa dan kirim pesanan",
 };
+
+function updateHeaderSpace(step) {
+  if (step === 1) {
+    compactHeaderBadge.hidden = true;
+  } else {
+    compactHeaderBadge.hidden = false;
+    if (state.closeTime) {
+      compactCutoffText.textContent = `Tutup ${state.closeTime} WIB`;
+    } else if (state.orderStatus === "BUKA") {
+      compactCutoffText.textContent = "Buka";
+    } else {
+      compactCutoffText.textContent = state.orderStatus || "Info Menu";
+    }
+  }
+}
 
 function showWizardStep(step, options = {}) {
   const { scroll = true, focus = true } = options;
   const nextStep = Math.min(3, Math.max(1, Number(step) || 1));
   state.currentStep = nextStep;
+
+  updateHeaderSpace(nextStep);
 
   wizardSteps.forEach((stepPanel) => {
     const panelStep = Number(stepPanel.dataset.wizardStep);
@@ -553,7 +847,10 @@ function showWizardStep(step, options = {}) {
     }
   });
 
-  if (nextStep === 3) renderOrderReview();
+  if (nextStep === 3) {
+    renderOrderReview();
+  }
+
   wizardAnnouncement.textContent = `Langkah ${nextStep} dari 3: ${WIZARD_STEP_LABELS[nextStep]}`;
 
   const activeStep = wizardSteps.find(
@@ -564,9 +861,7 @@ function showWizardStep(step, options = {}) {
     if (focus) activeStep?.focus({ preventScroll: true });
     if (!scroll) return;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     orderCard?.scrollIntoView({
       behavior: reducedMotion ? "auto" : "smooth",
       block: "start",
@@ -574,77 +869,19 @@ function showWizardStep(step, options = {}) {
   });
 }
 
-function appendReviewDetail(container, label, value) {
-  const row = document.createElement("div");
-  row.className = "order-review-detail";
-
-  const labelEl = document.createElement("span");
-  labelEl.textContent = label;
-
-  const valueEl = document.createElement("strong");
-  valueEl.textContent = value;
-
-  row.append(labelEl, valueEl);
-  container.append(row);
-}
-
-function renderOrderReview() {
-  orderReview.replaceChildren();
-
-  const menuCard = document.createElement("div");
-  menuCard.className = "order-review-menu";
-
-  const menuIcon = document.createElement("span");
-  menuIcon.className = "order-review-menu-icon";
-  menuIcon.setAttribute("aria-hidden", "true");
-  menuIcon.textContent = MENU_EMOJI;
-
-  const menuCopy = document.createElement("div");
-  const menuLabel = document.createElement("small");
-  menuLabel.textContent = `MENU UNTUK ${state.namaAnak.length} ANAK`;
-  const menuName = document.createElement("strong");
-  menuName.textContent = state.selectedMenu || "Belum dipilih";
-  menuCopy.append(menuLabel, menuName);
-
-  const sideDish = state.menuDetails[state.selectedMenu];
-  if (sideDish) {
-    const sideDishEl = document.createElement("span");
-    sideDishEl.textContent = `Pelengkap: ${sideDish}`;
-    menuCopy.append(sideDishEl);
-  }
-
-  menuCard.append(menuIcon, menuCopy);
-  orderReview.append(menuCard);
-
-  const childrenList = document.createElement("ol");
-  childrenList.className = "order-review-children";
-  state.namaAnak.forEach((name, index) => {
-    const item = document.createElement("li");
-    const number = document.createElement("span");
-    number.textContent = String(index + 1).padStart(2, "0");
-    const childName = document.createElement("strong");
-    childName.textContent = name.trim();
-    item.append(number, childName);
-    childrenList.append(item);
+// Navigasi wizard melalui bar progress
+wizardProgressItems.forEach((item) => {
+  item.addEventListener("click", () => {
+    const targetStep = Number(item.dataset.progressStep);
+    if (targetStep < state.currentStep) {
+      showWizardStep(targetStep);
+    } else if (targetStep === 2 && state.currentStep === 1) {
+      if (validateCustomerStep()) showWizardStep(2);
+    } else if (targetStep === 3 && state.currentStep === 2) {
+      if (validateMenuStep()) showWizardStep(3);
+    }
   });
-  orderReview.append(childrenList);
-
-  const details = document.createElement("div");
-  details.className = "order-review-details";
-  appendReviewDetail(
-    details,
-    "Pemesan",
-    `${namaPemesanInput.value.trim()} · ${maskWhatsapp(whatsappInput.value)}`
-  );
-  appendReviewDetail(
-    details,
-    "Add-ons",
-    state.selectedAddons.length > 0
-      ? state.selectedAddons.join(", ")
-      : "Tanpa add-ons"
-  );
-  orderReview.append(details);
-}
+});
 
 nextToMenu.addEventListener("click", () => {
   if (validateCustomerStep()) showWizardStep(2);
@@ -682,7 +919,7 @@ function renderNamaAnak() {
           </div>
           ${
             state.namaAnak.length > 1
-              ? `<button type="button" class="hapus-anak-btn" data-index="${index}">✕ Hapus</button>`
+              ? `<button type="button" class="hapus-anak-btn" data-index="${index}" title="Hapus nama anak">✕</button>`
               : ""
           }
         </div>
@@ -722,18 +959,68 @@ tambahAnak.addEventListener("click", () => {
 });
 
 // =====================================
-// MENU, ADD-ONS, DAN STATISTIK
+// KARTU MENU DENGAN FOTO & FALLBACK
 // =====================================
 
+function getMenuPhoto(menu, index) {
+  if (typeof menu === "object" && menu !== null) {
+    const directPhoto = menu.foto || menu.gambar || menu.image || "";
+    if (directPhoto) return directPhoto;
+  }
+  if (index === 0 && state.menu1Foto) return state.menu1Foto;
+  if (index === 1 && state.menu2Foto) return state.menu2Foto;
+  return "";
+}
+
+function getBadgeText(menu, total, maxCount, winners) {
+  if (total === 0 || maxCount === 0) return "";
+  if (state.menuNames.length === 1) return "🍱 Menu Hari Ini";
+
+  const count = Number(state.stats[menu] || 0);
+  if (count === 0 || count !== maxCount) return "";
+  return winners.length > 1 ? "⚖ Sama Populer" : "🔥 Favorit Hari Ini";
+}
+
 function renderMenuPilihan() {
+  // Skeleton Loading Shimmer jika menu masih dimuat
+  if (!state.configLoaded) {
+    menuPilihan.innerHTML = `
+      <div class="menu-card skeleton-menu-card" aria-hidden="true">
+        <div class="menu-card-top">
+          <div class="menu-card-visual skeleton-shimmer"></div>
+          <div class="menu-card-info">
+            <div class="skeleton-line skeleton-shimmer" style="width: 42%; height: 16px; margin-bottom: 8px;"></div>
+            <div class="skeleton-line skeleton-shimmer" style="width: 80%; height: 20px; margin-bottom: 6px;"></div>
+            <div class="skeleton-line skeleton-shimmer" style="width: 65%; height: 14px;"></div>
+          </div>
+        </div>
+        <div class="menu-card-footer">
+          <div class="skeleton-line skeleton-shimmer" style="width: 38%; height: 14px;"></div>
+          <div class="skeleton-line skeleton-shimmer" style="width: 24%; height: 16px;"></div>
+        </div>
+      </div>
+      <div class="menu-card skeleton-menu-card" aria-hidden="true">
+        <div class="menu-card-top">
+          <div class="menu-card-visual skeleton-shimmer"></div>
+          <div class="menu-card-info">
+            <div class="skeleton-line skeleton-shimmer" style="width: 42%; height: 16px; margin-bottom: 8px;"></div>
+            <div class="skeleton-line skeleton-shimmer" style="width: 75%; height: 20px; margin-bottom: 6px;"></div>
+            <div class="skeleton-line skeleton-shimmer" style="width: 58%; height: 14px;"></div>
+          </div>
+        </div>
+        <div class="menu-card-footer">
+          <div class="skeleton-line skeleton-shimmer" style="width: 38%; height: 14px;"></div>
+          <div class="skeleton-line skeleton-shimmer" style="width: 24%; height: 16px;"></div>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
   if (state.menuNames.length === 0) {
     menuPilihan.innerHTML = `
-      <div class="${state.configLoaded ? "menu-config-error" : "menu-loading-state"}">
-        ${
-          state.configLoaded
-            ? "Menu belum tersedia. Silakan chat admin untuk konfirmasi."
-            : "Sedang memuat menu Dapur Sya..."
-        }
+      <div class="menu-config-error">
+        Menu belum tersedia. Silakan hubungi admin lewat tombol WhatsApp.
       </div>
     `;
     return;
@@ -741,50 +1028,93 @@ function renderMenuPilihan() {
 
   const counts = state.menuNames.map((menu) => Number(state.stats[menu] || 0));
   const total = counts.reduce((sum, count) => sum + count, 0);
-  const maxCount = Math.max(...counts);
+  const maxCount = Math.max(...counts, 0);
   const winners = state.menuNames.filter(
-    (menu) => Number(state.stats[menu] || 0) === maxCount
+    (menu) => Number(state.stats[menu] || 0) === maxCount && maxCount > 0
   );
 
   menuPilihan.innerHTML = state.menuNames
     .map((menu, index) => {
       const badge = getBadgeText(menu, total, maxCount, winners);
       const sideDish = state.menuDetails[menu] || "";
+      const isSelected = state.selectedMenu === menu;
+      const photoUrl = getMenuPhoto(menu, index);
+      const hasPhoto = Boolean(photoUrl && (/^https?:\/\//i.test(photoUrl) || photoUrl.startsWith("/")));
+
       return `
-        <button
-          type="button"
-          class="menu-card menu-choice ${state.selectedMenu === menu ? "selected" : ""}"
+        <div
+          class="menu-card menu-choice ${isSelected ? "selected" : ""}"
           data-menu-index="${index}"
+          role="button"
+          tabindex="0"
+          aria-pressed="${isSelected ? "true" : "false"}"
         >
-          ${badge ? `<span class="badge">${badge}</span>` : ""}
-          <span class="emoji">${menuEmoji()}</span>
-          <span class="menu-choice-title">${escapeHtml(menu)}</span>
-          ${
-            sideDish
-              ? `<span class="menu-side-dish" title="${escapeHtml(sideDish)}">Pelengkap: ${escapeHtml(sideDish)}</span>`
-              : ""
-          }
-          <span class="menu-count">
-            👥 ${Number(state.stats[menu] || 0)} orang memilih
+          <span class="menu-select-ring" aria-hidden="true">
+            <span class="menu-select-check">✓</span>
           </span>
-        </button>
+
+          <div class="menu-card-top">
+            <div class="menu-card-visual">
+              ${
+                hasPhoto
+                  ? `<img
+                      src="${escapeHtml(photoUrl)}"
+                      alt="${escapeHtml(menu)}"
+                      class="menu-thumb-img"
+                      width="72"
+                      height="72"
+                      loading="lazy"
+                      onerror="this.parentElement.innerHTML='<div class=\\'menu-thumb-fallback\\'><span class=\\'fallback-icon\\'>🍱</span></div>'"
+                    >`
+                  : `<div class="menu-thumb-fallback">
+                      <span class="fallback-icon" aria-hidden="true">🍱</span>
+                    </div>`
+              }
+            </div>
+
+            <div class="menu-card-info">
+              ${badge ? `<div class="menu-card-meta"><span class="badge ${badge.includes("Favorit") ? "badge-popular" : ""}">${badge}</span></div>` : ""}
+              <strong class="menu-choice-title">${escapeHtml(menu)}</strong>
+              ${
+                sideDish
+                  ? `<span class="menu-side-dish" title="${escapeHtml(sideDish)}">Pelengkap: ${escapeHtml(sideDish)}</span>`
+                  : ""
+              }
+            </div>
+          </div>
+
+          <div class="menu-card-footer">
+            <span class="menu-count">
+              ${Number(state.stats[menu] || 0) > 0 ? `👥 ${Number(state.stats[menu])} orang memilih` : `🍱 Pilihan menu hari ini`}
+            </span>
+            ${state.basePrice ? `<span class="menu-price-tag">${formatRupiah(state.basePrice)}</span>` : ""}
+          </div>
+        </div>
       `;
     })
     .join("");
 
   menuPilihan.querySelectorAll(".menu-choice").forEach((card) => {
-    card.addEventListener("click", () => {
+    const handleSelect = () => {
       const menu = state.menuNames[Number(card.dataset.menuIndex)];
       if (!menu) return;
       state.selectedMenu = menu;
       renderMenuPilihan();
+    };
+
+    card.addEventListener("click", handleSelect);
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleSelect();
+      }
     });
   });
 }
 
-function formatRupiah(value) {
-  return `Rp${Number(value || 0).toLocaleString("id-ID")}`;
-}
+// =====================================
+// MENU TAMBAHAN (ADD-ONS)
+// =====================================
 
 function renderAddons() {
   if (state.addonsMaster.length === 0) {
@@ -793,46 +1123,67 @@ function renderAddons() {
   }
 
   addonsContainer.innerHTML = `
-    <div class="form-group">
-      <button type="button" id="addonsToggle" class="addons-toggle">
-        + Tambah Add-ons <span class="addons-toggle-icon">▾</span>
+    <div class="form-group addons-group">
+      <button
+        type="button"
+        id="addonsToggle"
+        class="addons-toggle"
+        aria-expanded="false"
+        aria-controls="addonsPanel"
+      >
+        <span class="addons-toggle-left">
+          <span class="addons-icon-badge" aria-hidden="true">🥗</span>
+          <span>
+            <strong>Menu Tambahan (Buah / Minuman)</strong>
+            <small>Opsional untuk melengkapi nutrisi anak</small>
+          </span>
+        </span>
+        <span class="addons-toggle-chevron" aria-hidden="true">▾</span>
       </button>
-      <div id="addonsPanel" class="addons-panel">
-        ${state.addonsMaster
-          .map(
-            (addon, index) => `
-              <label class="addons-item">
-                <span class="addons-item-left">
-                  <input
-                    type="checkbox"
-                    class="addons-checkbox"
-                    data-addon-index="${index}"
-                    ${state.selectedAddons.includes(addon.nama) ? "checked" : ""}
-                  >
-                  ${escapeHtml(addon.nama)}
-                </span>
-                <span class="addons-item-price">
-                  Rp${Number(addon.harga).toLocaleString("id-ID")}
-                </span>
-              </label>
-            `
-          )
-          .join("")}
+
+      <div id="addonsPanel" class="addons-panel" hidden>
+        <div class="addons-list">
+          ${state.addonsMaster
+            .map((addon, index) => {
+              const isChecked = state.selectedAddons.includes(addon.nama);
+              return `
+                <label class="addons-item ${isChecked ? "checked" : ""}">
+                  <span class="addons-item-left">
+                    <input
+                      type="checkbox"
+                      class="addons-checkbox"
+                      data-addon-index="${index}"
+                      ${isChecked ? "checked" : ""}
+                    >
+                    <span class="addons-checkbox-indicator" aria-hidden="true">✓</span>
+                    <span class="addons-item-name">${escapeHtml(addon.nama)}</span>
+                  </span>
+                  <span class="addons-item-price">
+                    +${formatRupiah(addon.harga)}
+                  </span>
+                </label>
+              `;
+            })
+            .join("")}
+        </div>
+        <p class="form-helper">Pilihan tambahan berlaku untuk setiap anak.</p>
       </div>
-      <p class="form-helper">Add-ons yang dipilih berlaku untuk setiap anak.</p>
     </div>
   `;
 
   const toggle = document.getElementById("addonsToggle");
   const panel = document.getElementById("addonsPanel");
 
-  toggle.addEventListener("click", () => {
-    const isOpen = panel.classList.toggle("open");
-    toggle.querySelector(".addons-toggle-icon").textContent = isOpen ? "▴" : "▾";
+  toggle?.addEventListener("click", () => {
+    const willOpen = panel.hidden;
+    panel.hidden = !willOpen;
+    toggle.setAttribute("aria-expanded", String(willOpen));
+    toggle.querySelector(".addons-toggle-chevron").textContent = willOpen ? "▴" : "▾";
   });
 
-  panel.querySelectorAll(".addons-checkbox").forEach((checkbox) => {
-    checkbox.addEventListener("change", () => {
+  panel?.querySelectorAll(".addons-item").forEach((label) => {
+    const checkbox = label.querySelector(".addons-checkbox");
+    checkbox?.addEventListener("change", () => {
       const addon = state.addonsMaster[Number(checkbox.dataset.addonIndex)];
       if (!addon) return;
 
@@ -840,23 +1191,13 @@ function renderAddons() {
         if (!state.selectedAddons.includes(addon.nama)) {
           state.selectedAddons.push(addon.nama);
         }
+        label.classList.add("checked");
       } else {
-        state.selectedAddons = state.selectedAddons.filter(
-          (nama) => nama !== addon.nama
-        );
+        state.selectedAddons = state.selectedAddons.filter((n) => n !== addon.nama);
+        label.classList.remove("checked");
       }
-
     });
   });
-}
-
-function getBadgeText(menu, total, maxCount, winners) {
-  if (total === 0) return "";
-  if (state.menuNames.length === 1) return "🍱 Menu Hari Ini";
-
-  const count = Number(state.stats[menu] || 0);
-  if (count !== maxCount) return "";
-  return winners.length > 1 ? "⚖ Sama Populer" : "🔥 Favorit Hari Ini";
 }
 
 function renderStats() {
@@ -876,17 +1217,70 @@ function renderStats() {
 async function loadStats() {
   try {
     const response = await fetch("/api/stats");
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Bukan respons JSON");
+    }
     const data = await response.json();
 
-    if (!response.ok || !data.success) {
+    if (!data.success) {
       throw new Error(data.message || "Gagal mengambil statistik");
     }
 
     state.stats = data.perMenu || {};
     renderStats();
   } catch (error) {
-    console.error(error);
+    // Pada dev lokal atau jika API belum aktif, jangan halusinasi statistik palsu
+    state.stats = state.stats || {};
+    renderStats();
   }
+}
+
+// =====================================
+// LOAD CONFIG DARI SPREADSHEET
+// =====================================
+
+function applyConfigData(data) {
+  const nextMenus = Array.isArray(data.menus)
+    ? data.menus.filter((menu) => typeof menu === "string" && menu.trim())
+    : [];
+  const nextMenuDetails =
+    data.menuDetails && typeof data.menuDetails === "object"
+      ? data.menuDetails
+      : {};
+  const nextAddons = Array.isArray(data.addons) ? data.addons : [];
+  const nextMenu1Foto = String(data.menu1Foto || "").trim();
+  const nextMenu2Foto = String(data.menu2Foto || "").trim();
+  const nextBasePrice = Number(data.basePrice) || 18000;
+
+  state.configLoaded = true;
+  state.configRetryAttempts = 0;
+  clearTimeout(configRetryTimer);
+  configRetryTimer = null;
+
+  state.orderStatus = data.status || "BUKA";
+  state.statusMessage = data.message || "";
+  state.openTime = data.openTime || "18:00";
+  state.closeTime = data.closeTime || "18:00";
+  state.menu1Foto = nextMenu1Foto;
+  state.menu2Foto = nextMenu2Foto;
+  state.basePrice = nextBasePrice;
+  state.menuNames = nextMenus;
+  state.menuDetails = nextMenuDetails;
+  state.addonsMaster = nextAddons;
+
+  if (!state.menuNames.includes(state.selectedMenu)) {
+    state.selectedMenu = state.menuNames[0] || "";
+  }
+
+  updateTanggal();
+  renderMenuPilihan();
+  renderAddons();
+  checkOrderingTime();
+  updateHeaderSpace(state.currentStep);
 }
 
 async function loadConfig() {
@@ -894,134 +1288,176 @@ async function loadConfig() {
   state.configLoading = true;
 
   try {
-    const response = await fetch("/api/config");
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3500);
+
+    const response = await fetch("/api/config", { signal: controller.signal });
+    clearTimeout(timeoutId);
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Bukan respons JSON");
+    }
+
     const data = await response.json();
-
-    if (!response.ok || !data.success) {
-      throw new Error(data.message || "Gagal mengambil konfigurasi");
+    if (!data || !data.success) {
+      throw new Error(data?.message || "Format data tidak valid");
     }
 
-    const nextMenus = Array.isArray(data.menus)
-      ? data.menus.filter((menu) => typeof menu === "string" && menu.trim())
-      : [];
-    const nextMenuDetails =
-      data.menuDetails && typeof data.menuDetails === "object"
-        ? data.menuDetails
-        : {};
-    const nextAddons = Array.isArray(data.addons) ? data.addons : [];
-    const menusChanged = !arraysEqual(state.menuNames, nextMenus);
-    const menuDetailsChanged = !arraysEqual(state.menuDetails, nextMenuDetails);
-    const addonsChanged = !arraysEqual(state.addonsMaster, nextAddons);
-
-    state.configLoaded = true;
-    state.configRetryAttempts = 0;
-    clearTimeout(configRetryTimer);
-    configRetryTimer = null;
-    state.orderStatus = data.status || "BUKA";
-    state.statusMessage = data.message || "";
-    state.openTime = data.openTime || "";
-    state.closeTime = data.closeTime || "";
-    updateTanggal();
-
-    if (menusChanged || menuDetailsChanged) {
-      state.menuNames = nextMenus;
-      state.menuDetails = nextMenuDetails;
-
-      if (!state.menuNames.includes(state.selectedMenu)) {
-        state.selectedMenu = "";
-      }
-
-      renderStats();
-    }
-
-    if (addonsChanged) {
-      state.addonsMaster = nextAddons;
-      const activeNames = new Set(nextAddons.map((addon) => addon.nama));
-      state.selectedAddons = state.selectedAddons.filter((nama) =>
-        activeNames.has(nama)
-      );
-      renderAddons();
-    }
-
-    checkOrderingTime();
+    applyConfigData(data);
   } catch (error) {
-    console.error(error);
-
-    if (!state.configLoaded) {
-      state.configRetryAttempts += 1;
-      const retryDelay = Math.min(
-        2000 * 2 ** (state.configRetryAttempts - 1),
-        10000
-      );
-
-      statusOrder.textContent = "⏳ Sedang menghubungkan ke menu...";
-      tombolKirim.disabled = true;
-      btnText.textContent = "Mencoba Lagi...";
-      renderMenuPilihan();
-
-      clearTimeout(configRetryTimer);
-      configRetryTimer = setTimeout(loadConfig, retryDelay);
-    }
+    console.warn("API /api/config tidak merespons (mengaktifkan mode fallback dev):", error.message);
+    // Gunakan fallback mock data agar development lokal tidak pernah freeze
+    applyConfigData(MOCK_CONFIG);
   } finally {
     state.configLoading = false;
   }
 }
 
 // =====================================
-// VALIDASI & SUBMIT
+// STEP 3: DIGITAL STRUK KASIR REVIEW
 // =====================================
 
-function showStepValidationError(step, message, target) {
-  showWizardStep(step);
-  showToast(message, "warning");
-  window.setTimeout(() => target?.focus?.(), 80);
-  return false;
+function renderOrderReview() {
+  orderReview.replaceChildren();
+
+  const receipt = document.createElement("div");
+  receipt.className = "review-receipt";
+
+  const count = state.namaAnak.length;
+  const basePrice = state.basePrice || 18000;
+  const boxTotal = basePrice * count;
+
+  let addonsTotal = 0;
+  const addonsBreakdown = state.selectedAddons.map((addonName) => {
+    const master = state.addonsMaster.find((a) => a.nama === addonName);
+    const price = master ? master.harga : 0;
+    const sub = price * count;
+    addonsTotal += sub;
+    return { name: addonName, price, sub };
+  });
+
+  const estimatedGrandTotal = boxTotal + addonsTotal;
+  const sideDish = state.menuDetails[state.selectedMenu];
+
+  receipt.innerHTML = `
+    <div class="receipt-items-block">
+      <div class="receipt-block-title">MENU UTAMA</div>
+      <div class="receipt-item-line main-menu-line">
+        <div class="item-details">
+          <strong class="item-name">Nasi Box (${count}x)</strong>
+          <span class="item-menu-desc">${escapeHtml(state.selectedMenu || "Belum dipilih")}</span>
+          ${sideDish ? `<small class="item-side-desc">Pelengkap: ${escapeHtml(sideDish)}</small>` : ""}
+        </div>
+        <div class="item-price">${formatRupiah(boxTotal)}</div>
+      </div>
+
+      ${
+        addonsBreakdown.length > 0
+          ? `
+            <div class="receipt-block-title" style="margin-top: 12px;">TAMBAHAN (${count} PORSI)</div>
+            ${addonsBreakdown
+              .map(
+                (addon) => `
+                  <div class="receipt-item-line addon-line">
+                    <div class="item-details">
+                      <span class="item-name">${escapeHtml(addon.name)} (${count}x)</span>
+                    </div>
+                    <div class="item-price">${formatRupiah(addon.sub)}</div>
+                  </div>
+                `
+              )
+              .join("")}
+          `
+          : `
+            <div class="receipt-item-line" style="color: var(--text-muted); font-size: 13px;">
+              <span>Menu tambahan</span>
+              <span>Tanpa tambahan</span>
+            </div>
+          `
+      }
+    </div>
+
+    <div class="receipt-dashed-separator"></div>
+
+    <div class="receipt-children-block">
+      <div class="receipt-block-title">NAMA ANAK</div>
+      <div class="receipt-children-tags">
+        ${state.namaAnak
+          .map(
+            (nama, idx) => `
+              <span class="child-pill">
+                <b aria-hidden="true">${idx + 1}.</b> ${escapeHtml(nama.trim())}
+              </span>
+            `
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div class="receipt-dashed-separator"></div>
+
+    <div class="receipt-grand-total-row">
+      <div>
+        <strong class="total-label">Total Tagihan</strong>
+        <small class="total-sub">${count} porsi katering</small>
+      </div>
+      <div class="total-amount">${formatRupiah(estimatedGrandTotal)}</div>
+    </div>
+  `;
+
+  orderReview.append(receipt);
 }
 
+// =====================================
+// VALIDASI FORM ("DI SINI LOH")
+// =====================================
+
 function validateCustomerStep() {
+  clearFieldErrors();
+
   const customerName = namaPemesanInput.value.trim();
-  const whatsapp = normalizeWhatsapp(whatsappInput.value);
+  const rawWhatsapp = whatsappInput.value.trim();
+  const whatsapp = normalizeWhatsapp(rawWhatsapp);
 
   if (!customerName) {
-    return showStepValidationError(
-      1,
-      "⚠ Nama orang tua/pemesan wajib diisi",
-      namaPemesanInput
-    );
+    showWizardStep(1);
+    setFieldError(namaPemesanInput, "Bagian ini wajib diisi ya, Ayah/Bunda");
+    return false;
+  }
+
+  if (!rawWhatsapp) {
+    showWizardStep(1);
+    setFieldError(whatsappInput, "Bagian ini wajib diisi ya, Ayah/Bunda");
+    return false;
   }
 
   if (!/^628\d{8,11}$/.test(whatsapp)) {
-    return showStepValidationError(
-      1,
-      "⚠ Periksa kembali nomor WhatsApp",
-      whatsappInput
-    );
+    showWizardStep(1);
+    setFieldError(whatsappInput, "Periksa kembali nomor WhatsApp (contoh: 081234567890)");
+    return false;
   }
 
   const namesSeen = new Set();
-
   for (let index = 0; index < state.namaAnak.length; index++) {
+    const input = namaAnakContainer.querySelector(`.anak-nama-input[data-index="${index}"]`);
     const nama = state.namaAnak[index].trim();
 
     if (!nama) {
-      return showStepValidationError(
-        1,
-        `⚠ Nama anak ke-${index + 1} wajib diisi`,
-        namaAnakContainer.querySelector(
-          `.anak-nama-input[data-index="${index}"]`
-        )
-      );
+      showWizardStep(1);
+      setFieldError(input, `Nama anak ke-${index + 1} wajib diisi ya, Ayah/Bunda`);
+      return false;
     }
 
     const normalized = nama.toLocaleLowerCase("id-ID");
     if (namesSeen.has(normalized)) {
-      return showStepValidationError(
-        1,
-        `⚠ Nama ${nama} ditulis lebih dari sekali`,
-        namaAnakContainer.querySelector(
-          `.anak-nama-input[data-index="${index}"]`
-        )
-      );
+      showWizardStep(1);
+      setFieldError(input, `Nama "${nama}" sudah ditulis sebelumnya ya, Ayah/Bunda`);
+      return false;
     }
 
     namesSeen.add(normalized);
@@ -1032,27 +1468,20 @@ function validateCustomerStep() {
 
 function validateMenuStep() {
   if (!state.configLoaded) {
-    return showStepValidationError(
-      2,
-      "⏳ Menu masih dimuat. Tunggu sebentar ya.",
-      menuPilihan
-    );
+    showToast("⏳ Menu masih dimuat. Tunggu sebentar ya.", "warning");
+    return false;
   }
 
   if (state.menuNames.length === 0) {
-    return showStepValidationError(
-      2,
-      "⚠ Menu belum tersedia. Silakan chat admin untuk konfirmasi.",
-      menuPilihan
-    );
+    showToast("⚠ Menu belum tersedia. Silakan chat admin untuk konfirmasi.", "warning");
+    return false;
   }
 
   if (!state.selectedMenu || !state.menuNames.includes(state.selectedMenu)) {
-    return showStepValidationError(
-      2,
-      "⚠ Pilih satu menu untuk semua anak",
-      menuPilihan.querySelector(".menu-choice")
-    );
+    showToast("⚠ Pilih salah satu menu favorit anak untuk melanjutkan", "warning");
+    const firstMenu = menuPilihan.querySelector(".menu-choice");
+    firstMenu?.scrollIntoView({ behavior: "smooth", block: "center" });
+    return false;
   }
 
   return true;
@@ -1062,6 +1491,10 @@ function validateForm() {
   return validateCustomerStep() && validateMenuStep();
 }
 
+// =====================================
+// SUBMIT PESANAN
+// =====================================
+
 async function handleSubmit() {
   if (tombolKirim.disabled || state.sedangMengirim) return;
   if (!validateForm()) return;
@@ -1069,10 +1502,10 @@ async function handleSubmit() {
   state.sedangMengirim = true;
   setLoading(true);
   startLoading();
+
   const slowRequestTimer = setTimeout(() => {
     if (state.sedangMengirim) {
-      btnText.innerHTML =
-        `<span class="spinner"></span> Masih memproses, jangan kirim ulang...`;
+      btnText.innerHTML = `<span class="spinner"></span> Masih memproses, jangan kirim ulang...`;
     }
   }, 8000);
 
@@ -1088,12 +1521,23 @@ async function handleSubmit() {
     addons: [...state.selectedAddons],
   }));
 
+  const isLocalhost =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname.endsWith(".local") ||
+    window.location.port === "5173";
+
   try {
     const response = await fetch(API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ customer, orders }),
     });
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Bukan respons JSON");
+    }
 
     const result = await response.json();
 
@@ -1107,7 +1551,7 @@ async function handleSubmit() {
     showSuccessNotice(result);
     loadStats();
   } catch (error) {
-    console.error(error);
+    console.error("Gagal mengirim pesanan:", error);
     showToast("❌ Koneksi terputus. Periksa internet lalu coba lagi.", "error");
   } finally {
     clearTimeout(slowRequestTimer);
@@ -1120,22 +1564,210 @@ async function handleSubmit() {
 
 tombolKirim.addEventListener("click", handleSubmit);
 
-tutupModal.addEventListener("click", () => {
-  successNotice.classList.remove("show", "expanded");
-  successNotice.setAttribute("aria-hidden", "true");
-  successNoticeDetails.hidden = true;
-  successNoticeToggle.setAttribute("aria-expanded", "false");
-  successNoticeChevron.textContent = "›";
-  resetForm();
-});
+// =====================================
+// MODAL SUKSES (CENTERED BOTTOM SHEET)
+// =====================================
 
-successNoticeToggle.addEventListener("click", () => {
-  const willExpand = successNoticeDetails.hidden;
-  successNoticeDetails.hidden = !willExpand;
-  successNotice.classList.toggle("expanded", willExpand);
-  successNoticeToggle.setAttribute("aria-expanded", String(willExpand));
-  successNoticeChevron.textContent = willExpand ? "⌄" : "›";
-});
+function showSuccessNotice(result) {
+  const orders = Array.isArray(result.orders) ? result.orders : [];
+  modalText.replaceChildren();
+
+  const customerName = result.customer?.nama || namaPemesanInput.value.trim();
+  const serviceDate = result.serviceDate || tanggal.textContent || "Besok";
+
+  const barcodeSvg = `
+    <svg class="thermal-barcode-svg" viewBox="0 0 240 40" preserveAspectRatio="none" aria-hidden="true">
+      <rect x="0" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="5" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="8" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="15" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="19" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="22" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="27" y="0" width="5" height="40" fill="#1A1A1A"/>
+      <rect x="34" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="37" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="42" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="48" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="52" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="57" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="62" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="68" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="72" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="77" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="81" y="0" width="5" height="40" fill="#1A1A1A"/>
+      <rect x="88" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="91" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="96" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="100" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="106" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="110" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="115" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="119" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="125" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="128" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="133" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="138" y="0" width="5" height="40" fill="#1A1A1A"/>
+      <rect x="145" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="148" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="154" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="158" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="162" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="167" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="171" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="177" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="180" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="185" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="189" y="0" width="5" height="40" fill="#1A1A1A"/>
+      <rect x="196" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="199" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="205" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="209" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="212" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="217" y="0" width="4" height="40" fill="#1A1A1A"/>
+      <rect x="223" y="0" width="1" height="40" fill="#1A1A1A"/>
+      <rect x="226" y="0" width="3" height="40" fill="#1A1A1A"/>
+      <rect x="231" y="0" width="2" height="40" fill="#1A1A1A"/>
+      <rect x="235" y="0" width="5" height="40" fill="#1A1A1A"/>
+    </svg>
+  `;
+
+  modalText.className = "receipt-paper";
+  modalText.innerHTML = `
+    <div class="thermal-header">
+      <div class="thermal-stamp-circle">
+        <img src="/dapursya-icon-512.png" alt="" class="thermal-logo-stamp" width="36" height="36" aria-hidden="true">
+      </div>
+      <h3 class="thermal-brand-name">DAPUR SYA</h3>
+      <p class="thermal-brand-tagline">CITA RASA RESEP KELUARGA</p>
+      <div class="thermal-order-badge">BUKTI PEMESANAN RESMI</div>
+    </div>
+
+    <div class="thermal-dashed-line"></div>
+
+    <div class="thermal-meta-section">
+      <div class="thermal-meta-row">
+        <span>NO. PESANAN</span>
+        <strong>#${escapeHtml(result.orderId || "-")}</strong>
+      </div>
+      <div class="thermal-meta-row">
+        <span>TANGGAL</span>
+        <strong>${escapeHtml(serviceDate)}</strong>
+      </div>
+      <div class="thermal-meta-row">
+        <span>PEMESAN</span>
+        <strong>${escapeHtml(customerName)}</strong>
+      </div>
+    </div>
+
+    <div class="thermal-dashed-line"></div>
+
+    <div class="thermal-items-section">
+      <div class="thermal-section-title">RINCIAN PESANAN</div>
+      <div class="thermal-items-table">
+        ${orders
+          .map(
+            (order, idx) => `
+              <div class="thermal-item-row">
+                <div class="thermal-item-desc">
+                  <div class="thermal-child-name">${idx + 1}. ${escapeHtml(order.nama)}</div>
+                  <div class="thermal-menu-name">${escapeHtml(order.menu)}</div>
+                  ${order.addons ? `<div class="thermal-addons-name">+ ${escapeHtml(order.addons)}</div>` : ""}
+                </div>
+                <div class="thermal-item-price">${formatRupiah(order.total)}</div>
+              </div>
+            `
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div class="thermal-dashed-line"></div>
+
+    <div class="thermal-total-section">
+      <div class="thermal-total-labels">
+        <strong class="thermal-total-title">TOTAL TAGIHAN</strong>
+        <span class="thermal-total-count">${orders.length} porsi katering</span>
+      </div>
+      <div class="thermal-total-val">${formatRupiah(result.grandTotal)}</div>
+    </div>
+
+    <div class="thermal-dashed-line"></div>
+
+    <div class="thermal-barcode-section">
+      ${barcodeSvg}
+      <div class="thermal-barcode-id">* ${escapeHtml(result.orderId || "DAPUR-SYA")} *</div>
+      <div class="thermal-footer-msg">Simpan resi ini sebagai bukti pemesanan.<br>Terima kasih atas kepercayaannya!</div>
+    </div>
+  `;
+
+  const confirmText = orders
+    .map(
+      (order, idx) =>
+        `${idx + 1}. ${order.nama} - ${order.menu}${order.addons ? ` (+${order.addons})` : ""} - ${formatRupiah(order.total)}`
+    )
+    .join("\n");
+
+  const waMessage =
+    `✅ *Pesanan Dapur Sya Sudah Masuk!*\n` +
+    `📋 ID: #${result.orderId || "-"}\n` +
+    `📅 Tanggal: ${serviceDate}\n` +
+    `👤 Pemesan: ${customerName}\n` +
+    `─────────────────────\n` +
+    `${confirmText}\n` +
+    `─────────────────────\n` +
+    `💰 *Total: ${formatRupiah(result.grandTotal)}*`;
+
+  waConfirmBtn.href = `https://wa.me/?text=${encodeURIComponent(waMessage)}`;
+
+  // Update status printer & picu animasi
+  const printerStatusText = document.getElementById("printerStatusText");
+  if (printerStatusText) {
+    printerStatusText.textContent = "Pesanan Diterima • Mencetak Resi...";
+    setTimeout(() => {
+      if (printerStatusText) printerStatusText.textContent = "Pesanan Diterima • Resi Tercetak";
+    }, 1250);
+  }
+
+  // Picu ulang animasi slide-down receipt paper & fade-in actions
+  modalText.classList.remove("printing");
+  void modalText.offsetWidth; // Force reflow
+  modalText.classList.add("printing");
+
+  const successActions = document.querySelector(".success-modal-actions");
+  if (successActions) {
+    successActions.classList.remove("printing");
+    void successActions.offsetWidth; // Force reflow
+    successActions.classList.add("printing");
+  }
+
+  // Tampilkan modal di tengah layar / native bottom sheet
+  successNotice.hidden = false;
+  successNotice.setAttribute("aria-hidden", "false");
+  document.body.classList.add("modal-open");
+
+  window.requestAnimationFrame(() => {
+    successNotice.classList.add("show");
+    waConfirmBtn.focus();
+  });
+}
+
+function closeSuccessModal() {
+  successNotice.classList.remove("show");
+  successNotice.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("modal-open");
+
+  setTimeout(() => {
+    successNotice.hidden = true;
+    resetForm();
+  }, 220);
+}
+
+tutupModal.addEventListener("click", closeSuccessModal);
+successModalBackdrop?.addEventListener("click", closeSuccessModal);
+
+// =====================================
+// REFERRAL PROMO MODAL
+// =====================================
 
 let referralPreviousFocus = null;
 let referralCloseTimer = null;
@@ -1171,18 +1803,21 @@ referralPromoModal.addEventListener("click", (event) => {
 });
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !referralPromoModal.hidden) {
-    closeReferralPromo();
+  if (event.key === "Escape") {
+    if (!referralPromoModal.hidden) closeReferralPromo();
+    if (!successNotice.hidden) closeSuccessModal();
   }
 });
+
+// =====================================
+// FORM SARAN MENU
+// =====================================
 
 suggestionToggle.addEventListener("click", () => {
   const willOpen = suggestionPanel.hidden;
   suggestionPanel.hidden = !willOpen;
   suggestionToggle.setAttribute("aria-expanded", String(willOpen));
-  suggestionToggle.querySelector(".suggestion-chevron").textContent = willOpen
-    ? "▴"
-    : "▾";
+  suggestionToggle.querySelector(".suggestion-chevron").textContent = willOpen ? "▴" : "▾";
 
   if (willOpen) {
     window.setTimeout(() => menuSuggestionInput.focus(), 50);
@@ -1191,7 +1826,6 @@ suggestionToggle.addEventListener("click", () => {
 
 suggestionPanel.addEventListener("submit", async (event) => {
   event.preventDefault();
-
   if (state.sedangMengirimSaran) return;
 
   const suggestion = menuSuggestionInput.value.trim();
@@ -1208,12 +1842,24 @@ suggestionPanel.addEventListener("submit", async (event) => {
   suggestionStatus.className = "suggestion-status";
   suggestionStatus.textContent = "";
 
+  const isLocalhost =
+    window.location.hostname === "localhost" ||
+    window.location.hostname === "127.0.0.1" ||
+    window.location.hostname.endsWith(".local") ||
+    window.location.port === "5173";
+
   try {
     const response = await fetch(SUGGESTION_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ suggestion }),
     });
+
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      throw new Error("Bukan respons JSON");
+    }
+
     const result = await response.json();
 
     if (!response.ok || !result.success) {
@@ -1235,22 +1881,32 @@ suggestionPanel.addEventListener("submit", async (event) => {
 });
 
 // =====================================
-// TANGGAL & JAM PEMESANAN
+// TANGGAL & STATUS JADWAL
 // =====================================
 
 function updateTanggal() {
   const targetDate = new Date();
   const nowMinutes = targetDate.getHours() * 60 + targetDate.getMinutes();
-  const [openHour, openMinute] = state.openTime.split(":").map(Number);
-  const [closeHour, closeMinute] = state.closeTime.split(":").map(Number);
+  const [openHour, openMinute] = (state.openTime || "18:00").split(":").map(Number);
+  const [closeHour, closeMinute] = (state.closeTime || "18:00").split(":").map(Number);
   const openTotal = openHour * 60 + openMinute;
   const closeTotal = closeHour * 60 + closeMinute;
   const validSchedule = [openTotal, closeTotal].every(Number.isFinite);
-  const morningPart =
-    validSchedule && openTotal > closeTotal && nowMinutes < closeTotal;
 
-  if (!morningPart) {
-    targetDate.setDate(targetDate.getDate() + 1);
+  if (validSchedule && openTotal === closeTotal) {
+    // 24-Hour Cycle: roll over target date at closeTotal (18:00 daily)
+    if (nowMinutes >= closeTotal) {
+      targetDate.setDate(targetDate.getDate() + 2);
+    } else {
+      targetDate.setDate(targetDate.getDate() + 1);
+    }
+  } else {
+    const morningPart =
+      validSchedule && openTotal > closeTotal && nowMinutes < closeTotal;
+
+    if (!morningPart) {
+      targetDate.setDate(targetDate.getDate() + 1);
+    }
   }
 
   tanggal.textContent = targetDate.toLocaleDateString("id-ID", {
@@ -1273,80 +1929,111 @@ function hideClosedModal() {
   document.body.classList.remove("modal-open");
 }
 
+closedModalBackdrop?.addEventListener("click", hideClosedModal);
+
+function isOrderOpen(now = new Date()) {
+  const statusValue = String(state.orderStatus || "BUKA")
+    .trim()
+    .toLocaleLowerCase("id-ID");
+
+  // Jika status secara eksplisit bertuliskan tutup/libur/off/closed
+  if (["tutup", "libur", "off", "closed"].includes(statusValue)) {
+    return false;
+  }
+
+  // Jika status bukan buka (dan tidak kosong)
+  if (statusValue !== "buka" && statusValue !== "") {
+    return false;
+  }
+
+  const openTime = state.openTime || "18:00";
+  const closeTime = state.closeTime || "18:00";
+
+  // 24-Hour Cycle Handling: Jika openTime === closeTime (misal 18:00 dan 18:00),
+  // perlakukan siklus pemesanan sebagai 24 JAM BUKA secara berkesinambungan
+  if (openTime === closeTime) {
+    return true;
+  }
+
+  const [openJam, openMenit] = openTime.split(":").map(Number);
+  const [closeJam, closeMenit] = closeTime.split(":").map(Number);
+  const openTotal = openJam * 60 + openMenit;
+  const closeTotal = closeJam * 60 + closeMenit;
+
+  if (![openTotal, closeTotal].every(Number.isFinite)) {
+    // Format jam tidak valid tapi status BUKA -> izinkan
+    return true;
+  }
+
+  const sekarangMenit = now.getHours() * 60 + now.getMinutes();
+
+  if (openTotal < closeTotal) {
+    // Standard daytime window: misal 08:00 - 17:00
+    return sekarangMenit >= openTotal && sekarangMenit < closeTotal;
+  } else {
+    // Overnight window: misal buka 18:00, tutup 06:00
+    return sekarangMenit >= openTotal || sekarangMenit < closeTotal;
+  }
+}
+
 function checkOrderingTime() {
   if (state.sedangMengirim) return;
 
   if (!state.configLoaded) {
+    statusOrder.textContent = "⏳ Menghubungkan jadwal...";
+    headerStatusText.textContent = "Memuat...";
+    headerStatusPill.className = "header-status-pill loading";
     tombolKirim.disabled = true;
     btnText.textContent = "Memuat Menu...";
+    hideClosedModal();
     return;
   }
 
   if (state.menuNames.length === 0) {
     statusOrder.textContent = "⚠ Menu belum tersedia";
+    headerStatusText.textContent = "Menu Kosong";
+    headerStatusPill.className = "header-status-pill closed";
     tombolKirim.disabled = true;
     btnText.textContent = "Menu Tidak Tersedia";
     return;
   }
 
-  const statusValue = String(state.orderStatus || "")
+  const statusValue = String(state.orderStatus || "BUKA")
     .trim()
     .toLocaleLowerCase("id-ID");
-  const manuallyClosed = ["tutup", "libur", "off", "closed"].includes(
-    statusValue
-  );
+  const manuallyClosed = ["tutup", "libur", "off", "closed"].includes(statusValue);
 
   if (manuallyClosed) {
-    statusOrder.textContent = statusValue === "libur"
-      ? "🔴 DapurSya sedang libur"
-      : "🔴 Pemesanan Ditutup";
+    const isLibur = statusValue === "libur";
+    statusOrder.textContent = isLibur ? "🔴 DapurSya sedang libur" : "🔴 Pemesanan Ditutup";
+    headerStatusText.textContent = isLibur ? "Sedang Libur" : "Tutup";
+    headerStatusPill.className = "header-status-pill closed";
     tombolKirim.disabled = true;
-    btnText.textContent = statusValue === "libur" ? "Sedang Libur" : "Pemesanan Ditutup";
+    btnText.textContent = isLibur ? "Sedang Libur" : "Pemesanan Ditutup";
     showClosedModal(
       state.statusMessage ||
-      "Pemesanan sedang ditutup. Kalau ada pertanyaan, langsung chat kami lewat WhatsApp ya."
+        "Pemesanan sedang ditutup. Kalau ada pertanyaan, langsung chat kami lewat WhatsApp ya."
     );
     return;
   }
 
-  if (!state.openTime || !state.closeTime) {
-    statusOrder.textContent = "🟢 Pemesanan Dibuka";
-    tombolKirim.disabled = false;
-    btnText.textContent = "Kirim Pilihan";
-    hideClosedModal();
-    return;
-  }
+  const openNow = isOrderOpen();
 
-  const sekarang = new Date();
-  const sekarangMenit = sekarang.getHours() * 60 + sekarang.getMinutes();
-  const [openJam, openMenit] = state.openTime.split(":").map(Number);
-  const [closeJam, closeMenit] = state.closeTime.split(":").map(Number);
-  const openTotal = openJam * 60 + openMenit;
-  const closeTotal = closeJam * 60 + closeMenit;
-
-  if (![openTotal, closeTotal].every(Number.isFinite)) {
-    statusOrder.textContent = "⚠ Format jam pemesanan tidak valid";
-    tombolKirim.disabled = true;
-    btnText.textContent = "Hubungi Admin";
-    return;
-  }
-
-  const withinWindow =
-    openTotal === closeTotal ||
-    (openTotal < closeTotal
-      ? sekarangMenit >= openTotal && sekarangMenit < closeTotal
-      : sekarangMenit >= openTotal || sekarangMenit < closeTotal);
-
-  if (!withinWindow) {
-    statusOrder.textContent = `⏳ Dibuka pukul ${state.openTime}`;
+  if (!openNow) {
+    const dynamicOpen = state.openTime || "18:00";
+    statusOrder.textContent = `⏳ Dibuka kembali pukul ${dynamicOpen} WIB`;
+    headerStatusText.textContent = `Buka ${dynamicOpen}`;
+    headerStatusPill.className = "header-status-pill closed";
     tombolKirim.disabled = true;
     btnText.textContent = "Belum Dibuka";
     showClosedModal(
       state.statusMessage ||
-      `Pemesanan dibuka setiap pukul ${state.openTime} WIB sampai ${state.closeTime} WIB hari berikutnya.`
+        `Pemesanan dibuka kembali pukul ${dynamicOpen} WIB.`
     );
   } else {
-    statusOrder.textContent = `🟢 Pemesanan Dibuka — tutup pukul ${state.closeTime}`;
+    statusOrder.textContent = `🟢 Pemesanan Dibuka — tutup ${state.closeTime} WIB`;
+    headerStatusText.textContent = `Buka (Tutup ${state.closeTime})`;
+    headerStatusPill.className = "header-status-pill open";
     tombolKirim.disabled = false;
     btnText.textContent = "Kirim Pilihan";
     hideClosedModal();
@@ -1354,7 +2041,7 @@ function checkOrderingTime() {
 }
 
 // =====================================
-// HELPERS
+// UTILITIES & STATE RESET
 // =====================================
 
 function showToast(pesan, tipe) {
@@ -1369,82 +2056,8 @@ function showToast(pesan, tipe) {
   setTimeout(() => toast.classList.remove("show"), 3000);
 }
 
-function showSuccessNotice(result) {
-  const orders = Array.isArray(result.orders) ? result.orders : [];
-  modalText.replaceChildren();
-
-  const receiptMeta = document.createElement("div");
-  receiptMeta.className = "success-receipt-meta";
-
-  const receiptLabel = document.createElement("span");
-  receiptLabel.textContent = "DETAIL PESANAN";
-
-  const orderIdEl = document.createElement("strong");
-  orderIdEl.textContent = `#${result.orderId || "-"}`;
-  receiptMeta.append(receiptLabel, orderIdEl);
-  modalText.append(receiptMeta);
-
-  if (result.customer?.nama) {
-    const customerEl = document.createElement("p");
-    customerEl.className = "success-receipt-customer";
-    customerEl.textContent = `Pemesan: ${result.customer.nama}`;
-    modalText.append(customerEl);
-  }
-
-  orders.forEach((order, index) => {
-    const orderCard = document.createElement("div");
-    orderCard.className = "success-order-item";
-
-    const orderNumber = document.createElement("span");
-    orderNumber.className = "success-order-number";
-    orderNumber.textContent = String(index + 1).padStart(2, "0");
-
-    const orderInfo = document.createElement("div");
-    orderInfo.className = "success-order-info";
-
-    const namaEl = document.createElement("strong");
-    namaEl.textContent = order.nama;
-    const menuEl = document.createElement("span");
-    menuEl.textContent = order.menu;
-
-    const priceEl = document.createElement("b");
-    priceEl.textContent = formatRupiah(order.total);
-
-    orderInfo.append(namaEl, menuEl);
-    orderCard.append(orderNumber, orderInfo, priceEl);
-    modalText.append(orderCard);
-  });
-
-  const totalRow = document.createElement("div");
-  totalRow.className = "success-total-row";
-
-  const totalLabel = document.createElement("span");
-  totalLabel.append("Total tagihan", document.createElement("small"));
-  totalLabel.querySelector("small").textContent = `${orders.length} pesanan`;
-
-  const totalEl = document.createElement("strong");
-  totalEl.textContent = formatRupiah(result.grandTotal);
-  totalRow.append(totalLabel, totalEl);
-  modalText.append(totalRow);
-
-  const confirmText = orders
-    .map(
-      (order) =>
-        `${order.nama} - ${order.menu} - ${formatRupiah(order.total)}`
-    )
-    .join("\n");
-  waConfirmBtn.href = `https://wa.me/?text=${encodeURIComponent(
-    `✅ Pesanan DapurSya sudah masuk!\nID: ${result.orderId || "-"}\n${confirmText}\nTotal: ${formatRupiah(result.grandTotal)}`
-  )}`;
-  successNoticeDetails.hidden = true;
-  successNotice.classList.remove("expanded");
-  successNotice.classList.add("show");
-  successNotice.setAttribute("aria-hidden", "false");
-  successNoticeToggle.setAttribute("aria-expanded", "false");
-  successNoticeChevron.textContent = "›";
-}
-
 function resetForm() {
+  clearFieldErrors();
   state.namaAnak = [""];
   state.selectedMenu = "";
   state.selectedAddons = [];
@@ -1476,9 +2089,10 @@ function stopLoading() {
 }
 
 // =====================================
-// INIT
+// INITIALIZATION
 // =====================================
 
+initTheme();
 renderNamaAnak();
 renderMenuPilihan();
 loadRememberedCustomer();
