@@ -1,3 +1,5 @@
+import html2canvas from "html2canvas";
+
 // =====================================
 // CONFIG & CONSTANTS
 // =====================================
@@ -152,69 +154,73 @@ document.querySelector("#app").innerHTML = `
             </div>
           </div>
 
-          <section class="order-form-section">
-            <div class="form-section-heading">
-              <h3>Data Pemesan</h3>
-              <p>Cukup diisi sekali. Tanpa perlu membuat akun.</p>
-            </div>
-
-            <div id="rememberedCustomer" class="remembered-customer" hidden></div>
-
-            <div id="customerEditor" class="customer-editor">
-              <div class="form-group">
-                <label for="namaPemesan">Nama orang tua/pemesan</label>
-                <input
-                  id="namaPemesan"
-                  type="text"
-                  maxlength="100"
-                  autocomplete="name"
-                  placeholder="Contoh: Ibu Dina"
-                >
+          <form id="customerForm" action="about:blank" target="autofill_sink" method="POST" autocomplete="on">
+            <section class="order-form-section">
+              <div class="form-section-heading">
+                <h3>Data Pemesan</h3>
+                <p>Cukup diisi sekali. Tanpa perlu membuat akun.</p>
               </div>
 
-              <div class="form-group">
-                <label for="whatsapp">Nomor WhatsApp aktif</label>
-                <input
-                  id="whatsapp"
-                  type="tel"
-                  inputmode="numeric"
-                  maxlength="20"
-                  autocomplete="tel"
-                  placeholder="Contoh: 0812 3456 7890"
-                >
-                <p class="form-helper">Digunakan untuk konfirmasi pesanan dan bukti struk.</p>
+              <div id="rememberedCustomer" class="remembered-customer" hidden></div>
+
+              <div id="customerEditor" class="customer-editor">
+                <div class="form-group">
+                  <label for="namaPemesan">Nama orang tua/pemesan</label>
+                  <input
+                    id="namaPemesan"
+                    name="nama_pemesan"
+                    type="text"
+                    maxlength="100"
+                    autocomplete="name"
+                    placeholder="Contoh: Ibu Dina"
+                  >
+                </div>
+
+                <div class="form-group">
+                  <label for="whatsapp">Nomor WhatsApp aktif</label>
+                  <input
+                    id="whatsapp"
+                    name="whatsapp"
+                    type="tel"
+                    inputmode="numeric"
+                    maxlength="20"
+                    autocomplete="tel"
+                    placeholder="Contoh: 0812 3456 7890"
+                  >
+                  <p class="form-helper">Digunakan untuk konfirmasi pesanan dan bukti struk.</p>
+                </div>
+
+                <label class="remember-customer-option">
+                  <input id="rememberCustomer" name="remember_customer" type="checkbox">
+                  <span>
+                    Ingat data saya di perangkat ini
+                    <small>Jangan dicentang jika menggunakan perangkat bersama.</small>
+                  </span>
+                </label>
+              </div>
+            </section>
+
+            <section class="order-form-section">
+              <div class="form-section-heading">
+                <h3>Nama Anak</h3>
+                <p>Masukkan nama dan kelas setiap anak.</p>
               </div>
 
-              <label class="remember-customer-option">
-                <input id="rememberCustomer" type="checkbox">
-                <span>
-                  Ingat data saya di perangkat ini
-                  <small>Jangan dicentang jika menggunakan perangkat bersama.</small>
-                </span>
-              </label>
-            </div>
-          </section>
+              <div id="namaAnakContainer"></div>
 
-          <section class="order-form-section">
-            <div class="form-section-heading">
-              <h3>Nama Anak</h3>
-              <p>Masukkan nama dan kelas setiap anak.</p>
-            </div>
-
-            <div id="namaAnakContainer"></div>
-
-            <button type="button" id="tambahAnak" class="tambah-anak-btn">
-              + Tambah Anak
-            </button>
-          </section>
-
-          <div class="sticky-action-bar">
-            <div class="sticky-action-inner">
-              <button type="button" id="nextToMenu" class="wizard-btn wizard-btn-primary">
-                Lanjut ke Menu <span aria-hidden="true">→</span>
+              <button type="button" id="tambahAnak" class="tambah-anak-btn">
+                + Tambah Anak
               </button>
+            </section>
+
+            <div class="sticky-action-bar">
+              <div class="sticky-action-inner">
+                <button type="submit" id="nextToMenu" class="wizard-btn wizard-btn-primary">
+                  Lanjut ke Menu <span aria-hidden="true">→</span>
+                </button>
+              </div>
             </div>
-          </div>
+          </form>
         </section>
 
         <!-- ================= STEP 2: PILIH MENU ================= -->
@@ -291,15 +297,15 @@ document.querySelector("#app").innerHTML = `
               </button>
 
               <form id="suggestionPanel" class="suggestion-panel" hidden>
-                <label for="menuSuggestion">Saran menu</label>
                 <textarea
                   id="menuSuggestion"
+                  aria-label="Saran menu favorit"
                   maxlength="120"
-                  rows="3"
+                  rows="2"
                   placeholder="Contoh: nasi kuning, ayam katsu, atau sop makaroni..."
                 ></textarea>
                 <div class="suggestion-footer">
-                  <small>Maksimal 120 karakter.</small>
+                  <span id="suggestionCharCount" class="suggestion-counter">0/120</span>
                   <button type="submit" id="submitSuggestion" class="suggestion-submit">
                     Kirim Saran
                   </button>
@@ -389,7 +395,7 @@ document.querySelector("#app").innerHTML = `
 
         <!-- 3. Minimalist Action Cards (Positioned Directly Underneath Receipt) -->
         <div class="success-modal-actions">
-          <a id="waConfirmBtn" class="wa-primary-btn" target="_blank" rel="noopener">
+          <a id="btnWhatsappReceipt" class="wa-primary-btn" target="_blank" rel="noopener">
             <span aria-hidden="true">💬</span> Simpan Resi ke WhatsApp
           </a>
           <a
@@ -439,13 +445,15 @@ const toast = document.getElementById("toast");
 const successNotice = document.getElementById("successNotice");
 const successModalBackdrop = document.getElementById("successModalBackdrop");
 const modalText = document.getElementById("modalText");
-const waConfirmBtn = document.getElementById("waConfirmBtn");
+const btnWhatsappReceipt = document.getElementById("btnWhatsappReceipt") || document.getElementById("waConfirmBtn");
+const waConfirmBtn = btnWhatsappReceipt;
 const tutupModal = document.getElementById("tutupModal");
 const loadingBar = document.getElementById("loadingBar");
 const statusOrder = document.getElementById("statusOrder");
 const tanggal = document.getElementById("tanggal");
 const btnText = document.getElementById("btnText");
 const emptyState = document.getElementById("emptyState");
+const customerForm = document.getElementById("customerForm");
 const namaAnakContainer = document.getElementById("namaAnakContainer");
 const tambahAnak = document.getElementById("tambahAnak");
 const menuPilihan = document.getElementById("menuPilihan");
@@ -462,6 +470,7 @@ const customerEditor = document.getElementById("customerEditor");
 const suggestionToggle = document.getElementById("suggestionToggle");
 const suggestionPanel = document.getElementById("suggestionPanel");
 const menuSuggestionInput = document.getElementById("menuSuggestion");
+const suggestionCharCount = document.getElementById("suggestionCharCount");
 const submitSuggestion = document.getElementById("submitSuggestion");
 const suggestionStatus = document.getElementById("suggestionStatus");
 const referralPromoTrigger = document.getElementById("referralPromoTrigger");
@@ -876,16 +885,31 @@ wizardProgressItems.forEach((item) => {
     if (targetStep < state.currentStep) {
       showWizardStep(targetStep);
     } else if (targetStep === 2 && state.currentStep === 1) {
-      if (validateCustomerStep()) showWizardStep(2);
+      if (customerForm && typeof customerForm.requestSubmit === "function") {
+        customerForm.requestSubmit();
+      } else if (validateCustomerStep()) {
+        showWizardStep(2);
+      }
     } else if (targetStep === 3 && state.currentStep === 2) {
       if (validateMenuStep()) showWizardStep(3);
     }
   });
 });
 
-nextToMenu.addEventListener("click", () => {
-  if (validateCustomerStep()) showWizardStep(2);
-});
+if (customerForm) {
+  customerForm.addEventListener("submit", (e) => {
+    if (!validateCustomerStep()) {
+      e.preventDefault();
+      return;
+    }
+    // Form submits to hidden autofill_sink iframe so browser caches input entries in autocomplete
+    showWizardStep(2);
+  });
+} else {
+  nextToMenu.addEventListener("click", () => {
+    if (validateCustomerStep()) showWizardStep(2);
+  });
+}
 
 backToData.addEventListener("click", () => showWizardStep(1));
 
@@ -908,12 +932,13 @@ function renderNamaAnak() {
             <label for="anakNama${index}">Anak ${index + 1}</label>
             <input
               id="anakNama${index}"
+              name="nama_anak"
               class="anak-nama-input"
               data-index="${index}"
               type="text"
               maxlength="100"
               placeholder="Contoh: Andi - 3B"
-              autocomplete="off"
+              autocomplete="name"
               value="${escapeHtml(nama)}"
             >
           </div>
@@ -1749,7 +1774,94 @@ function showSuccessNotice(result) {
     successNotice.classList.add("show");
     waConfirmBtn.focus();
   });
+
+  // Picu auto-download resi begitu animasi slide-down struk selesai
+  let downloadTriggered = false;
+  const triggerAutoDownload = () => {
+    if (downloadTriggered) return;
+    downloadTriggered = true;
+    modalText.removeEventListener("animationend", handleAnimationEnd);
+    clearTimeout(fallbackTimer);
+    autoDownloadReceipt(result.orderId);
+  };
+
+  const handleAnimationEnd = (e) => {
+    if (e.target === modalText) {
+      triggerAutoDownload();
+    }
+  };
+
+  const fallbackTimer = setTimeout(triggerAutoDownload, 1300);
+  modalText.addEventListener("animationend", handleAnimationEnd, { once: true });
 }
+
+let isDownloadingReceipt = false;
+
+async function autoDownloadReceipt(orderId) {
+  if (!modalText || isDownloadingReceipt) return;
+  isDownloadingReceipt = true;
+
+  const originalContent = `<span aria-hidden="true">💬</span> Simpan Resi ke WhatsApp`;
+  const cleanId = String(orderId || "DAPUR-SYA").replace(/[^a-zA-Z0-9_-]/g, "");
+  const filename = `Resi-DapurSya-${cleanId}.png`;
+
+  // Phase 1 (Downloading): Disable clicks & show rotating spinner with downloading label
+  if (btnWhatsappReceipt) {
+    btnWhatsappReceipt.classList.add("is-downloading");
+    btnWhatsappReceipt.setAttribute("aria-disabled", "true");
+    btnWhatsappReceipt.style.pointerEvents = "none";
+    btnWhatsappReceipt.innerHTML = `<span class="spinner" aria-hidden="true"></span> <span>📥 Mengunduh Resi...</span>`;
+  }
+
+  try {
+    const canvas = await html2canvas(modalText, {
+      scale: 2,
+      useCORS: true,
+      allowTaint: true,
+      backgroundColor: "#FAFAF7",
+      logging: false,
+      onclone: (clonedDoc) => {
+        const clonedReceipt = clonedDoc.getElementById("modalText");
+        if (clonedReceipt) {
+          clonedReceipt.style.animation = "none";
+          clonedReceipt.style.transform = "none";
+          clonedReceipt.style.clipPath = "none";
+          clonedReceipt.style.border = "1px solid #E5E5E0";
+          clonedReceipt.style.borderRadius = "12px";
+        }
+      },
+    });
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const link = document.createElement("a");
+    link.download = filename;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    showToast("✓ Resi berhasil diunduh!", "success");
+  } catch (err) {
+    console.error("Gagal mengunduh resi otomatis:", err);
+  } finally {
+    // Phase 2 (Completed): Smoothly restore full interactivity and WhatsApp CTA label
+    setTimeout(() => {
+      if (btnWhatsappReceipt) {
+        btnWhatsappReceipt.classList.remove("is-downloading");
+        btnWhatsappReceipt.removeAttribute("aria-disabled");
+        btnWhatsappReceipt.style.pointerEvents = "";
+        btnWhatsappReceipt.innerHTML = originalContent;
+      }
+      isDownloadingReceipt = false;
+    }, 700);
+  }
+}
+
+btnWhatsappReceipt?.addEventListener("click", (e) => {
+  if (isDownloadingReceipt) {
+    e.preventDefault();
+  }
+});
 
 function closeSuccessModal() {
   successNotice.classList.remove("show");
@@ -1824,6 +1936,12 @@ suggestionToggle.addEventListener("click", () => {
   }
 });
 
+if (menuSuggestionInput && suggestionCharCount) {
+  menuSuggestionInput.addEventListener("input", () => {
+    suggestionCharCount.textContent = `${menuSuggestionInput.value.length}/120`;
+  });
+}
+
 suggestionPanel.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (state.sedangMengirimSaran) return;
@@ -1867,6 +1985,7 @@ suggestionPanel.addEventListener("submit", async (event) => {
     }
 
     menuSuggestionInput.value = "";
+    if (suggestionCharCount) suggestionCharCount.textContent = "0/120";
     suggestionStatus.className = "suggestion-status success";
     suggestionStatus.textContent = result.message;
   } catch (error) {

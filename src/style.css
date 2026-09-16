@@ -1619,8 +1619,12 @@ textarea {
    ========================================================= */
 
 .menu-suggestion-card {
-    margin-top: 18px;
+    margin-top: 16px;
     margin-bottom: 24px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--card-muted);
+    overflow: hidden;
 }
 
 .suggestion-toggle {
@@ -1630,20 +1634,18 @@ textarea {
     width: 100%;
     gap: 12px;
     padding: 12px 14px;
-    background: var(--card-muted);
-    border: 1px solid var(--border);
-    border-radius: 14px;
+    background: transparent;
+    border: none;
     color: var(--text);
     cursor: pointer;
     text-align: left;
-    transition: all 0.2s ease;
+    transition: background-color 0.2s ease;
     box-shadow: none;
     font-family: inherit;
 }
 
 .suggestion-toggle:hover {
     background: var(--card-hover);
-    border-color: var(--border-hover);
 }
 
 .suggestion-toggle-left {
@@ -1677,52 +1679,80 @@ textarea {
 .suggestion-chevron {
     flex-shrink: 0;
     margin-left: auto;
-    color: var(--primary);
-    font-size: 14px;
+    color: var(--text-muted);
+    font-size: 13px;
     transition: transform 0.2s ease;
 }
 
 .suggestion-panel {
-    margin-top: 10px;
-    padding: 14px;
-    border-radius: 14px;
+    padding: 12px 14px;
+    border-top: 1px solid var(--border);
     background: var(--card);
-    border: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 10px;
 }
 
 .suggestion-panel[hidden] {
     display: none;
 }
 
-.suggestion-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+.suggestion-panel textarea,
+#menuSuggestion {
+    width: 100%;
+    min-height: 58px;
+    max-height: 80px;
+    height: 60px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid var(--input-border);
+    background-color: var(--input-bg);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.4;
+    resize: none;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.suggestion-panel textarea:focus,
+#menuSuggestion:focus {
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(131, 137, 33, 0.18);
+}
+
+.suggestion-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    gap: 10px;
+}
+
+.suggestion-counter,
 .suggestion-footer small {
     font-size: 11px;
     color: var(--text-muted);
+    line-height: 1;
+    font-weight: 500;
 }
 
 .suggestion-submit {
-    padding: 8px 16px;
-    border-radius: 10px;
-    border: none;
-    background: var(--primary);
-    color: var(--primary-foreground);
+    padding: 6px 14px;
     font-size: 13px;
     font-weight: 700;
+    border-radius: 10px;
+    border: none;
+    background: var(--accent-primary);
+    color: #FFFFFF;
     cursor: pointer;
     transition: all 0.2s ease;
+    white-space: nowrap;
 }
 
 .suggestion-submit:hover:not(:disabled) {
-    background: var(--primary-dark);
+    background: var(--accent-hover);
+    transform: translateY(-1px);
 }
 
 .suggestion-submit:disabled {
@@ -2267,6 +2297,28 @@ textarea {
     transform: scale(0.98);
 }
 
+.wa-primary-btn.is-downloading,
+.wa-primary-btn[aria-disabled="true"] {
+    pointer-events: none;
+    cursor: wait;
+    opacity: 0.88;
+    transform: none;
+    box-shadow: 0 2px 8px rgba(69, 121, 20, 0.2);
+}
+
+.wa-primary-btn .spinner {
+    width: 15px;
+    height: 15px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #FFFFFF;
+    border-radius: 50%;
+    display: inline-block;
+    vertical-align: middle;
+    animation: spin 0.7s linear infinite;
+    margin-right: 2px;
+    flex-shrink: 0;
+}
+
 /* Card 2: Secondary Action (Saluran WA) */
 .channel-btn {
     display: grid;
@@ -2513,98 +2565,6 @@ textarea {
     place-items: center;
     box-shadow: var(--shadow-md);
 }
-
-/* Suggestion Card */
-.menu-suggestion-card {
-    margin-top: 18px;
-    margin-bottom: 28px; /* 28px breathing space before sticky bottom action bar */
-    border-radius: 16px;
-    border: 1px solid var(--border);
-    background: var(--card-muted);
-    overflow: hidden;
-}
-
-.suggestion-toggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    padding: 12px 14px;
-    border: none;
-    background: transparent;
-    color: var(--text);
-    text-align: left;
-    cursor: pointer;
-    box-shadow: none;
-}
-
-.suggestion-toggle:hover {
-    background: var(--primary-subtle);
-}
-
-.suggestion-toggle-icon {
-    font-size: 18px;
-}
-
-.suggestion-toggle strong {
-    display: block;
-    font-size: 13px;
-    color: var(--text);
-}
-
-.suggestion-toggle small {
-    display: block;
-    font-size: 11px;
-    color: var(--text-muted);
-}
-
-.suggestion-chevron {
-    color: var(--text-subtle);
-    font-size: 12px;
-}
-
-.suggestion-panel {
-    padding: 0 14px 14px;
-    border-top: 1px solid var(--border);
-}
-
-.suggestion-panel[hidden] {
-    display: none;
-}
-
-.suggestion-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-top: 8px;
-}
-
-.suggestion-footer small {
-    color: var(--text-muted);
-    font-size: 11px;
-}
-
-.suggestion-submit {
-    width: auto;
-    margin: 0;
-    padding: 8px 14px;
-    border-radius: 10px;
-    border: none;
-    background: var(--primary);
-    color: var(--primary-foreground);
-    font-size: 12.5px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-.suggestion-status {
-    margin-top: 8px;
-    font-size: 12px;
-}
-
-.suggestion-status.success { color: var(--primary); }
-.suggestion-status.error { color: #E11D48; }
 
 /* =========================================================
    DAPUR SYA ADMIN PORTAL — SHADCN-INSPIRED DESIGN SYSTEM

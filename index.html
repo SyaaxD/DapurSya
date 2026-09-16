@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https: blob:; connect-src 'self' https:;" />
     <meta name="theme-color" content="#F7F4EB" />
     <meta name="description" content="Pilih menu katering anak Dapur Sya untuk besok. Praktis dari ponsel dan tanpa perlu membuat akun." />
     <link rel="canonical" href="https://www.dapursya.my.id/" />
@@ -45,6 +46,7 @@
   </head>
   <body>
     <div id="app"></div>
+    <iframe name="autofill_sink" id="autofill_sink" style="display:none" aria-hidden="true"></iframe>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
